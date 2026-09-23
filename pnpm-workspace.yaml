@@ -1,3 +1,5 @@
+# pnpm 10: sin esto, `pnpm install` aborta con ERR_PNPM_IGNORED_BUILDS.
+# esbuild: lo necesita tsx (runtime). puppeteer: no, usamos el chromium del sistema.
 allowBuilds:
-  esbuild: set this to true or false
-  puppeteer: set this to true or false
+  esbuild: true
+  puppeteer: false
