@@ -1,0 +1,6 @@
+{
+  "rsi_macd_combo": {
+    "code": "//@version=5\nindicator(\"RSI+MACD Combo\", overlay=false)\nrsi = ta.rsi(close, 14)\n[macd, signal, hist] = ta.macd(close, 12, 26, 9)\nplot(rsi, \"RSI\", color=color.purple)\nplot(macd * 2, \"MACD scaled\", color=color.blue)\nhline(70, \"OB\", color=color.red)\nhline(30, \"OS\", color=color.green)",
+    "description": "RSI (14) + MACD signal en panel separado para confirmar momentum"
+  }
+}

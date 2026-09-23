@@ -1,0 +1,18 @@
+# Garage de desarrollo local (un nodo, sin replicación).
+# rpc_secret y admin_token llegan por GARAGE_RPC_SECRET / GARAGE_ADMIN_TOKEN (ver docker-compose.yml).
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+replication_factor = 1
+
+rpc_bind_addr = "[::]:3901"
+rpc_public_addr = "127.0.0.1:3901"
+
+[s3_api]
+# "auto" es la región con la que firma el adapter R2, así s3 y r2 funcionan contra este mismo Garage
+s3_region = "auto"
+api_bind_addr = "[::]:3900"
+root_domain = ".s3.garage.localhost"
+
+[admin]
+api_bind_addr = "[::]:3903"

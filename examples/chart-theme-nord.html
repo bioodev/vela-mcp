@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BTC/USDT — 4h</title>
+<script src="https://unpkg.com/lightweight-charts@5.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #2e3440; color: #d8dee9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; overflow: hidden; }
+  #wrapper { display: flex; flex-direction: column; width: 100vw; width: 100dvw; height: 100vh; height: 100dvh; }
+  .chart-panel { width: 100%; min-height: 0; }
+  #header { height: 36px; padding: 0 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #434c5e; flex-shrink: 0; }
+  #header .symbol { font-size: 15px; font-weight: 600; }
+  #header .tf { font-size: 13px; opacity: 0.6; }
+  #header .type-badge { font-size: 11px; background: rgba(33,150,243,0.15); color: #2196f3; border-radius: 4px; padding: 2px 6px; }
+  #header .spacer { flex: 1; }
+  #btn-export { display: flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid #434c5e; border-radius: 4px; background: transparent; color: #d8dee9; font-size: 12px; cursor: pointer; opacity: 0.7; transition: opacity 0.15s; }
+  #btn-export:hover { opacity: 1; }
+  #btn-export svg { width: 13px; height: 13px; }
+</style>
+</head>
+<body>
+<div id="wrapper">
+  <div id="header">
+    <span class="symbol">BTC/USDT</span>
+    <span class="tf">4h</span>
+    
+    <span class="spacer"></span>
+    <button id="btn-export" title="Export as PNG">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M8 2v8M5 7l3 3 3-3M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/>
+      </svg>
+      PNG
+    </button>
+  </div>
+  <div id="main-chart" class="chart-panel" style="flex:65"></div>
+  <div id="panel1-chart" class="chart-panel" style="flex:35"></div>
+</div>
+<script>
+(function() {
+  // Helper: create a series with type-correct options and optional priceFormat
+  function addTypedSeries(chart, type, color, title, data, priceFormat) {
+    var baseValue = data.length > 0 ? data[Math.floor(data.length / 2)].value : 0;
+    var pf = priceFormat || null;
+    var ser;
+    switch (type) {
+      case 'area':
+        ser = chart.addSeries(LightweightCharts.AreaSeries, {
+          lineColor: color,
+          topColor: color + '66',
+          bottomColor: color + '00',
+          lineWidth: 2,
+          title: title,
+        });
+        break;
+      case 'histogram':
+        ser = chart.addSeries(LightweightCharts.HistogramSeries, {
+          color: color,
+          title: title,
+        });
+        break;
+      case 'baseline':
+        ser = chart.addSeries(LightweightCharts.BaselineSeries, {
+          baseValue: { type: 'price', price: baseValue },
+          topLineColor: color,
+          topFillColor1: color + '47',
+          topFillColor2: color + '0d',
+          bottomLineColor: '#ef5350',
+          bottomFillColor1: 'rgba(239,83,80,0.05)',
+          bottomFillColor2: 'rgba(239,83,80,0.28)',
+          title: title,
+        });
+        break;
+      default:
+        ser = chart.addSeries(LightweightCharts.LineSeries, {
+          color: color,
+          lineWidth: 2,
+          title: title,
+        });
+    }
+    if (pf) ser.applyOptions({ priceFormat: pf });
+    return ser;
+  }
+
+  window.__charts = [];
+  
+  var ohlcv = [{"time":1704067200,"open":50000,"high":50088.65,"low":49611.05,"close":49672.34,"volume":740},{"time":1704081600,"open":49672.34,"high":49832.99,"low":49125.95,"close":49514.25,"volume":1894},{"time":1704096000,"open":49514.25,"high":49851.15,"low":49141.89,"close":49431.05,"volume":2366},{"time":1704110400,"open":49431.05,"high":50167.36,"low":49247.25,"close":49791.4,"volume":1011},{"time":1704124800,"open":49791.4,"high":50182.48,"low":49481.22,"close":50149.07,"volume":1870},{"time":1704139200,"open":50149.07,"high":50471.96,"low":50064.25,"close":50162.77,"volume":2067},{"time":1704153600,"open":50162.77,"high":50332.15,"low":49665.11,"close":49965,"volume":1240},{"time":1704168000,"open":49965,"high":50067.23,"low":49661.89,"close":49944.55,"volume":1847},{"time":1704182400,"open":49944.55,"high":50034.59,"low":49585.75,"close":49703.41,"volume":1451},{"time":1704196800,"open":49703.41,"high":50276.06,"low":49687.74,"close":50066.58,"volume":1235},{"time":1704211200,"open":50066.58,"high":50697.78,"low":49996.31,"close":50458.69,"volume":1672},{"time":1704225600,"open":50458.69,"high":50652.39,"low":50297.96,"close":50486.46,"volume":1205},{"time":1704240000,"open":50486.46,"high":50919.63,"low":50484.77,"close":50855.48,"volume":2064},{"time":1704254400,"open":50855.48,"high":50859.96,"low":50625.82,"close":50716.77,"volume":767},{"time":1704268800,"open":50716.77,"high":50942.32,"low":50380.07,"close":50509.23,"volume":605},{"time":1704283200,"open":50509.23,"high":50792.67,"low":50100.15,"close":50210.3,"volume":1402},{"time":1704297600,"open":50210.3,"high":50420.25,"low":49902.28,"close":49987.52,"volume":1336},{"time":1704312000,"open":49987.52,"high":50541.01,"low":49712.45,"close":50349.41,"volume":967},{"time":1704326400,"open":50349.41,"high":50768.08,"low":49999.89,"close":50594.74,"volume":1026},{"time":1704340800,"open":50594.74,"high":50724.52,"low":50385.97,"close":50561.3,"volume":806},{"time":1704355200,"open":50561.3,"high":50898.71,"low":50278.45,"close":50313.28,"volume":672},{"time":1704369600,"open":50313.28,"high":50454.31,"low":49835.22,"close":50104.25,"volume":2161},{"time":1704384000,"open":50104.25,"high":50474.1,"low":49864.46,"close":50243.92,"volume":596},{"time":1704398400,"open":50243.92,"high":50739.56,"low":50133.18,"close":50446,"volume":843},{"time":1704412800,"open":50446,"high":50496.97,"low":50095.14,"close":50177.99,"volume":1001},{"time":1704427200,"open":50177.99,"high":50507.07,"low":50128.07,"close":50148.14,"volume":1923},{"time":1704441600,"open":50148.14,"high":50601.93,"low":49998.69,"close":50345.04,"volume":834},{"time":1704456000,"open":50345.04,"high":50802.48,"low":50342.46,"close":50670,"volume":1577},{"time":1704470400,"open":50670,"high":50974.5,"low":50046.67,"close":50344.52,"volume":1446},{"time":1704484800,"open":50344.52,"high":50703.68,"low":50175.48,"close":50591.08,"volume":1779},{"time":1704499200,"open":50591.08,"high":50792.28,"low":50532.27,"close":50653.24,"volume":1650},{"time":1704513600,"open":50653.24,"high":50775.33,"low":50209.86,"close":50504.1,"volume":508},{"time":1704528000,"open":50504.1,"high":50634.84,"low":50185.68,"close":50634.07,"volume":1055},{"time":1704542400,"open":50634.07,"high":50873.47,"low":50571.74,"close":50674.95,"volume":2147},{"time":1704556800,"open":50674.95,"high":50755.52,"low":50160.64,"close":50497.5,"volume":1564},{"time":1704571200,"open":50497.5,"high":50950.05,"low":50106.21,"close":50684.56,"volume":785},{"time":1704585600,"open":50684.56,"high":51091.32,"low":50651.29,"close":51077.43,"volume":1899},{"time":1704600000,"open":51077.43,"high":51427.24,"low":50823.37,"close":50872.26,"volume":627},{"time":1704614400,"open":50872.26,"high":51172.17,"low":50852.46,"close":51125.97,"volume":2053},{"time":1704628800,"open":51125.97,"high":51222.43,"low":50906.01,"close":51206.58,"volume":753},{"time":1704643200,"open":51206.58,"high":51771.03,"low":51169.92,"close":51371.43,"volume":1069},{"time":1704657600,"open":51371.43,"high":51870.93,"low":51063.31,"close":51646.62,"volume":1371},{"time":1704672000,"open":51646.62,"high":52344.11,"low":51438.63,"close":51979.71,"volume":1410},{"time":1704686400,"open":51979.71,"high":52009.07,"low":51534.31,"close":51604.1,"volume":1322},{"time":1704700800,"open":51604.1,"high":51642.66,"low":51455.2,"close":51579.4,"volume":1695},{"time":1704715200,"open":51579.4,"high":51638.95,"low":51045.25,"close":51317.86,"volume":990},{"time":1704729600,"open":51317.86,"high":51634.6,"low":51071.41,"close":51305.92,"volume":910},{"time":1704744000,"open":51305.92,"high":51764.57,"low":51208,"close":51676.54,"volume":2499},{"time":1704758400,"open":51676.54,"high":51977.95,"low":51214.42,"close":51308.75,"volume":1160},{"time":1704772800,"open":51308.75,"high":51485.55,"low":50749.51,"close":51068.39,"volume":1364},{"time":1704787200,"open":51068.39,"high":51380.83,"low":50964.84,"close":51367.56,"volume":556},{"time":1704801600,"open":51367.56,"high":51718.34,"low":50845.19,"close":51213.4,"volume":677},{"time":1704816000,"open":51213.4,"high":51618.45,"low":51072.44,"close":51270.79,"volume":1846},{"time":1704830400,"open":51270.79,"high":51618.46,"low":50807.88,"close":51177.53,"volume":1364},{"time":1704844800,"open":51177.53,"high":51876.19,"low":51096.59,"close":51544.37,"volume":1046},{"time":1704859200,"open":51544.37,"high":52029.46,"low":51526.33,"close":51935.1,"volume":1145},{"time":1704873600,"open":51935.1,"high":51964.8,"low":51717.71,"close":51771.76,"volume":2496},{"time":1704888000,"open":51771.76,"high":52068.36,"low":51373.03,"close":51742.51,"volume":1296},{"time":1704902400,"open":51742.51,"high":51913.07,"low":51655.8,"close":51819.17,"volume":596},{"time":1704916800,"open":51819.17,"high":52080.78,"low":51315.96,"close":51452.25,"volume":1143},{"time":1704931200,"open":51452.25,"high":51601.43,"low":51145.35,"close":51368.28,"volume":1577},{"time":1704945600,"open":51368.28,"high":51636.29,"low":51107.75,"close":51257.28,"volume":1067},{"time":1704960000,"open":51257.28,"high":51717.52,"low":50975.09,"close":51409.87,"volume":1810},{"time":1704974400,"open":51409.87,"high":51804.79,"low":50755.13,"close":51142.35,"volume":2168},{"time":1704988800,"open":51142.35,"high":51537.97,"low":50800.93,"close":51386.43,"volume":1669},{"time":1705003200,"open":51386.43,"high":51624.63,"low":51159.18,"close":51190.36,"volume":1285},{"time":1705017600,"open":51190.36,"high":51395.93,"low":51032.62,"close":51286.03,"volume":1074},{"time":1705032000,"open":51286.03,"high":51450.41,"low":50794.53,"close":51031.29,"volume":1437},{"time":1705046400,"open":51031.29,"high":51346.15,"low":50962.13,"close":50981.75,"volume":2417},{"time":1705060800,"open":50981.75,"high":51037.44,"low":50577.28,"close":50800.49,"volume":1749},{"time":1705075200,"open":50800.49,"high":51265.63,"low":50706.83,"close":51098.57,"volume":1535},{"time":1705089600,"open":51098.57,"high":51478.84,"low":50964.89,"close":51185.56,"volume":1608},{"time":1705104000,"open":51185.56,"high":51549.2,"low":50940.9,"close":51090.85,"volume":799},{"time":1705118400,"open":51090.85,"high":51159.35,"low":50491.66,"close":50798.75,"volume":1886},{"time":1705132800,"open":50798.75,"high":51463.34,"low":50554.29,"close":51188.74,"volume":1923},{"time":1705147200,"open":51188.74,"high":51207.84,"low":50767.49,"close":51161.05,"volume":1830},{"time":1705161600,"open":51161.05,"high":51548,"low":51060.73,"close":51525.91,"volume":1050},{"time":1705176000,"open":51525.91,"high":51820.65,"low":50816.05,"close":51195.7,"volume":1178},{"time":1705190400,"open":51195.7,"high":51357.34,"low":50712.4,"close":50984.36,"volume":511},{"time":1705204800,"open":50984.36,"high":51260.69,"low":50614.49,"close":51089.69,"volume":982},{"time":1705219200,"open":51089.69,"high":51649.17,"low":50757.62,"close":51469.3,"volume":1772},{"time":1705233600,"open":51469.3,"high":51505.45,"low":50990.74,"close":51282.03,"volume":902},{"time":1705248000,"open":51282.03,"high":51545.01,"low":51230.6,"close":51294.24,"volume":2309},{"time":1705262400,"open":51294.24,"high":51695.36,"low":51091.98,"close":51393.35,"volume":1711},{"time":1705276800,"open":51393.35,"high":52027.49,"low":51070.22,"close":51660.42,"volume":2342},{"time":1705291200,"open":51660.42,"high":52175.87,"low":51307.47,"close":51808.15,"volume":1127},{"time":1705305600,"open":51808.15,"high":51995.27,"low":51723.2,"close":51928.25,"volume":2375},{"time":1705320000,"open":51928.25,"high":52257.39,"low":51733.6,"close":52074.46,"volume":2226},{"time":1705334400,"open":52074.46,"high":52390.91,"low":52026.79,"close":52258.61,"volume":929},{"time":1705348800,"open":52258.61,"high":52319.87,"low":51976.25,"close":52026.39,"volume":2330},{"time":1705363200,"open":52026.39,"high":52209.3,"low":51657,"close":51810.67,"volume":1988},{"time":1705377600,"open":51810.67,"high":52329.98,"low":51720.93,"close":51962.13,"volume":2181},{"time":1705392000,"open":51962.13,"high":52278.93,"low":51910.99,"close":51939.73,"volume":1725},{"time":1705406400,"open":51939.73,"high":52055.42,"low":51719.9,"close":51877.78,"volume":1655},{"time":1705420800,"open":51877.78,"high":52042.71,"low":51564.7,"close":51694.95,"volume":2004},{"time":1705435200,"open":51694.95,"high":51891.42,"low":51557.48,"close":51715.23,"volume":2125},{"time":1705449600,"open":51715.23,"high":52153.24,"low":51564.74,"close":52031.25,"volume":1638},{"time":1705464000,"open":52031.25,"high":52533.69,"low":51695.89,"close":52210.08,"volume":1622},{"time":1705478400,"open":52210.08,"high":52817.88,"low":52105.34,"close":52474.75,"volume":1475},{"time":1705492800,"open":52474.75,"high":52978.04,"low":52404.81,"close":52710.92,"volume":560}];
+  var overlaySeries = [];
+  var panel1Series = [{"name":"RSI","data":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,64.27803691280914,57.916175838656805,53.65414820004998,58.940058362721494,62.09615931886293,61.40333233635976,56.378955582613095,52.48131685929004,54.73318861950964,57.84580061401778,52.672785820282925,52.113797638018156,55.47076871840216,60.4042617729378,53.95619238336311,57.644717159881424,58.546324798456894,55.494045984101746,57.57006166091843,58.23003901686128,54.283009690903334,57.5495999950108,63.45556546460691,58.85076413428503,62.47693218913919,63.5752272312818,65.78105697874682,69.14067526745656,72.64192087577229,63.84513175525104,63.30225588454156,57.706916076183745,57.45722511665953,62.83300643069362,55.35738811879841,51.08019565605579,55.67121918272434,52.91543308169732,53.83167074080416,52.05883747078315,57.92815433335992,63.10882765340643,59.7940594869874,59.1944588247137,60.317588114256125,52.823405659393806,51.253963895325,49.17408244560227,52.054445590475375,47.02305822761872,51.61794546784469,48.01522489795166,49.85435476399816,45.2625703045272,44.405998886290966,41.324495933928546,47.74625373294452,49.48384860191332,47.62692175406853,42.348654823138794,50.27259566676509,49.74974602416377,56.21205931697127,49.95106703632459,46.38974061353111,48.36562268453114,54.82748403982222,51.409446198375484,51.62121677902345,53.396701465156056,57.88228645448593,60.16621385728546,61.971657349250485,64.1046495317791,66.64243841852736,60.8044253532771,55.905050159361174,58.43727216243848,57.907628893949,56.38554264598193,52.038267384314985,52.475958685071305,58.78747332707737,61.873223809363395,65.93811785978131,69.10354613338825],"type":"line","color":"#2196f3","position":"panel"}];
+  var panel2Series = [];
+
+  var chartOptions = {
+    autoSize: true,
+    layout: { background: { type: 'solid', color: '#2e3440' }, textColor: '#d8dee9' },
+    grid: { vertLines: { color: '#3b4252' }, horzLines: { color: '#3b4252' } },
+    crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+    leftPriceScale: { visible: false },
+    rightPriceScale: { borderColor: '#434c5e', mode: 0 },
+    timeScale: { borderColor: '#434c5e', timeVisible: true, rightOffset: 5 },
+  };
+
+  var mainChart = LightweightCharts.createChart(document.getElementById('main-chart'), chartOptions);
+  window.__charts.push(mainChart);
+
+  var UP = '#a3be8c';
+  var DOWN = '#bf616a';
+  var priceSeries;
+  var candleType = 'candlestick';
+  if (candleType === 'bar') {
+    priceSeries = mainChart.addSeries(LightweightCharts.BarSeries, { upColor: UP, downColor: DOWN });
+    priceSeries.setData(ohlcv);
+  } else if (candleType === 'line') {
+    priceSeries = mainChart.addSeries(LightweightCharts.LineSeries, { color: UP });
+    priceSeries.setData(ohlcv.map(function(c) { return { time: c.time, value: c.close }; }));
+  } else if (candleType === 'area') {
+    priceSeries = mainChart.addSeries(LightweightCharts.AreaSeries, { lineColor: UP, topColor: UP + '66', bottomColor: UP + '00' });
+    priceSeries.setData(ohlcv.map(function(c) { return { time: c.time, value: c.close }; }));
+  } else if (candleType === 'baseline') {
+    priceSeries = mainChart.addSeries(LightweightCharts.BaselineSeries, { baseValue: { type: 'price', price: ohlcv[0].close } });
+    priceSeries.setData(ohlcv.map(function(c) { return { time: c.time, value: c.close }; }));
+  } else {
+    priceSeries = mainChart.addSeries(LightweightCharts.CandlestickSeries, { upColor: UP, downColor: DOWN, borderUpColor: UP, borderDownColor: DOWN, wickUpColor: UP, wickDownColor: DOWN });
+    priceSeries.setData(ohlcv);
+  }
+
+  
+  var volumeSeries = mainChart.addSeries(LightweightCharts.HistogramSeries, {
+    color: 'rgba(38,166,154,0.3)',
+    priceFormat: { type: 'volume' },
+    priceScaleId: 'volume',
+  });
+  mainChart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+  volumeSeries.setData(ohlcv.filter(function(c) { return c.volume != null; }).map(function(c) {
+    return { time: c.time, value: c.volume, color: c.close >= c.open ? UP + '4d' : DOWN + '4d' };
+  }));
+  
+
+  overlaySeries.forEach(function(s) {
+    var mapped = ohlcv.map(function(c, i) { return { time: c.time, value: s.data[i] }; }).filter(function(d) { return d.value != null && !isNaN(d.value); });
+    var ser = addTypedSeries(mainChart, s.type, s.color, s.name, mapped);
+    ser.setData(mapped);
+  });
+
+  mainChart.timeScale().fitContent();
+
+  
+  var panel1Chart = LightweightCharts.createChart(document.getElementById('panel1-chart'), chartOptions);
+  window.__charts.push(panel1Chart);
+  panel1Chart.timeScale().applyOptions({ visible: true });
+  panel1Series.forEach(function(s) {
+    var mapped = ohlcv.map(function(c, i) { return { time: c.time, value: s.data[i] }; }).filter(function(d) { return d.value != null && !isNaN(d.value); });
+    var ser = addTypedSeries(panel1Chart, s.type, s.color, s.name, mapped);
+    ser.setData(mapped);
+  });
+  panel1Chart.timeScale().fitContent();
+  
+
+  
+
+  
+  mainChart.timeScale().subscribeVisibleLogicalRangeChange(function(range) {
+    if (range) panel1Chart.timeScale().setVisibleLogicalRange(range);
+    
+  });
+  
+  
+
+  // Export button
+  document.getElementById('btn-export').addEventListener('click', function() {
+    var canvases = window.__charts.map(function(c) { return c.takeScreenshot(); });
+    if (!canvases.length) return;
+
+    var headerH = 36;
+    var totalH = canvases.reduce(function(s, c) { return s + c.height; }, 0) + headerH;
+    var out = document.createElement('canvas');
+    out.width = canvases[0].width;
+    out.height = totalH;
+    var ctx = out.getContext('2d');
+
+    // Draw header background + text
+    ctx.fillStyle = '#2e3440';
+    ctx.fillRect(0, 0, out.width, headerH);
+    ctx.fillStyle = '#d8dee9';
+    ctx.font = 'bold 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillText('BTC/USDT', 16, 23);
+    ctx.font = '13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.globalAlpha = 0.6;
+    ctx.fillText('4h', 16 + ctx.measureText('BTC/USDT  ').width + 4, 23);
+    ctx.globalAlpha = 1;
+
+    // Draw chart canvases below header
+    var y = headerH;
+    canvases.forEach(function(c) { ctx.drawImage(c, 0, y); y += c.height; });
+
+    var link = document.createElement('a');
+    var slug = 'BTC/USDT'.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase();
+    link.download = slug + '-4h.png';
+    link.href = out.toDataURL('image/png');
+    link.click();
+  });
+})();
+</script>
+</body>
+</html>
