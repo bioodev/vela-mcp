@@ -130,6 +130,51 @@ await check('options', async () => expectChart(await call('generate_chart', {
   pointData: [45000, 47500, 50000, 52500].map((t, i) => ({ time: t, value: 0.5 - i * 0.1 })),
 }), 'options.html'));
 
+const T = i => ohlcv[i].time;
+await check('drawings: hline, trendline, rect, fib, label, marker', async () => {
+  const r = await call('generate_chart', {
+    symbol: 'BTC/USDT', timeframe: '4h', ohlcv,
+    drawings: [
+      { type: 'hline', price: ohlcv[60].high, label: 'Resistencia', style: 'dashed' },
+      { type: 'trendline', from: { time: T(10), price: ohlcv[10].low }, to: { time: new Date(T(50) * 1000).toISOString(), price: ohlcv[50].low }, extend: 'right', label: 'Tendencia' },
+      { type: 'rect', from: { time: T(20), price: ohlcv[20].low }, to: { time: T(30), price: ohlcv[20].high }, label: 'Demanda', extend: 'right' },
+      { type: 'fib', from: { time: T(5), price: ohlcv[5].low }, to: { time: T(40), price: ohlcv[40].high } },
+      { type: 'label', time: T(70), price: ohlcv[70].high, text: '</script><img src=x onerror=alert(1)>' },
+      { type: 'marker', time: T(80), shape: 'arrowDown', text: 'Venta' },
+    ],
+  });
+  const detail = expectChart(r, 'drawings.html');
+  if (r.data.html.includes('<img')) throw new Error('XSS: <img> en el HTML');
+  return detail;
+});
+
+await check('trades + tradeSummary (estadísticas en la respuesta)', async () => {
+  const e = ohlcv[30].close, x = ohlcv[45].close;
+  const r = await call('generate_chart', {
+    symbol: 'BTC/USDT', timeframe: '4h', ohlcv, options: { tradeSummary: true },
+    trades: [
+      { side: x > e ? 'long' : 'short', entry: { time: T(30), price: e }, exit: { time: T(45), price: x }, qty: 0.5 },
+      { side: 'long', entry: { time: T(90), price: ohlcv[90].close }, stopLoss: ohlcv[90].close * 0.97, takeProfit: ohlcv[90].close * 1.06 },
+    ],
+  });
+  const detail = expectChart(r, 'trades.html');
+  if (r.data.tradeSummary?.trades !== 2 || r.data.tradeSummary.winners !== 1 || r.data.trades?.[1]?.rr == null) throw new Error(JSON.stringify(r.data.tradeSummary));
+  if (r.data.html.includes('<img')) throw new Error('XSS');
+  return `${detail} rr=${r.data.trades[1].rr.toFixed(2)}`;
+});
+
+await check('trades: SL del lado equivocado → error', async () => {
+  const r = await call('generate_chart', { symbol: 'x', timeframe: 'y', ohlcv, trades: [{ side: 'long', entry: { time: T(10), price: 100 }, stopLoss: 101 }] });
+  if (!r.isError || !/stopLoss must be below/.test(JSON.stringify(r.data))) throw new Error(JSON.stringify(r.data));
+  return 'isError ok';
+});
+
+await check('trades: entrada fuera de las velas → error', async () => {
+  const r = await call('generate_chart', { symbol: 'x', timeframe: 'y', ohlcv, trades: [{ side: 'long', entry: { time: T(0) - 86400 * 30, price: 100 } }] });
+  if (!r.isError || !/outside the candles/.test(JSON.stringify(r.data))) throw new Error(JSON.stringify(r.data));
+  return 'isError ok';
+});
+
 await check('validación: sin datos → error', async () => {
   const r = await call('generate_chart', { symbol: 'x', timeframe: 'y' });
   if (!r.isError) throw new Error('se esperaba isError');
