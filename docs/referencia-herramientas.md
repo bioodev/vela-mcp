@@ -142,7 +142,7 @@ Standard (OHLCV) charts accept two extra arrays that draw analysis and trades on
 | `label?` | Entry label (default `Long`/`Short`) |
 | `bars?` | Box width in bars when there is no exit (default: up to the last candle) |
 
-Each trade draws: native arrows on the entry and exit candles, an entry label (`Long 84.22 ×100`), a **position box** from entry to exit with the TP zone (green) and the SL zone (red), TP/SL labels with their distance in %, `R:R 1:2.5` on the entry line and, when closed, a dashed entry→exit line colored by result with `Exit 99.04 · +17.60% · +1482.00 · +2.50R` (P&L in %, absolute with `qty`, R multiple with `stopLoss`). Labels that do not fit in a narrow box are hidden until you zoom in, and labels avoid overlapping each other. `options.tradeSummary: true` adds a card (placed in the corner with fewest candles) with trades, won/lost, win rate, total P&L (sum of % of closed trades; absolute when `qty` is given) and average R.
+Each trade draws: native arrows on the entry and exit candles, an entry label (`Long 84.22 ×100` (`Largo 84,22 ×100` with the default `es` locale)), a **position box** from entry to exit with the TP zone (green) and the SL zone (red), TP/SL labels with their distance in %, `R:R 1:2.5` on the entry line and, when closed, a dashed entry→exit line colored by result with `Exit 99.04 · +17.60% · +1482.00 · +2.50R` (P&L in %, absolute with `qty`, R multiple with `stopLoss`). Labels that do not fit in a narrow box are hidden until you zoom in, and labels avoid overlapping each other. `options.tradeSummary: true` adds a card (placed in the corner with fewest candles) with trades, won/lost, win rate, total P&L (sum of % of closed trades; absolute when `qty` is given) and average R.
 
 ```json
 {
@@ -193,6 +193,7 @@ Errors are returned as `isError` with a clear message: SL/TP on the wrong side, 
 | `outputFormat` | `["html"]` (default) | Add `"png"` or `"jpg"` — requires `ENABLE_SCREENSHOTS=true` |
 | `jpgQuality` | `0–100`, default `90` | Only with `"jpg"` |
 | `width` / `height` | pixels, default `1920×1080` | Screenshot viewport only; HTML is always responsive |
+| `locale` | `"es"` (default), `"en"` | Language of the texts the system generates and number format. Translates the trade summary card, `Exit`/`Entry` labels, default `Long`/`Short` names, Fibonacci levels, the download button and the yield-curve/options badges. Does **not** translate text you pass (`label`, `text`, titles, series names). Decimal separator: comma in `es` (`1234,56`), point in `en`; no thousands separator. The same format is used on the price axis (`localization.priceFormatter`) and in labels, so axis and labels read alike; the time axis uses `es-ES` / `en-US` (month names). Any other value returns an error: `options.locale must be "es" or "en"` |
 | `tradeSummary` | `true`, `false` (default) | With `trades`: summary card (trades, won/lost, win rate, total P&L, average R) |
 
 #### Response

@@ -11,7 +11,7 @@ vela-mcp convierte datos numéricos en gráficos HTML autocontenidos mediante MC
 
 ## Alcance
 
-Incluye: velas OHLCV (JSON o CSV/TSV), series calculadas, varias series, curvas de rendimiento, cadenas de opciones, indicadores en Pine Script v5 (intérprete propio de un subconjunto, barra por barra, con 16 indicadores incluidos), dibujos de análisis (líneas, zonas, Fibonacci, etiquetas, marcadores) y operaciones dibujadas (cajas de posición con R:R, P&L y resumen), temas, capturas opcionales y almacenamiento.
+Incluye: velas OHLCV (JSON o CSV/TSV), series calculadas, varias series, curvas de rendimiento, cadenas de opciones, indicadores en Pine Script v5 (intérprete propio de un subconjunto, barra por barra, con 16 indicadores incluidos), dibujos de análisis (líneas, zonas, Fibonacci, etiquetas, marcadores) y operaciones dibujadas (cajas de posición con R:R, P&L y resumen), temas, idioma de los textos generados (`options.locale`: `es` por defecto, `en`), capturas opcionales y almacenamiento.
 
 No incluye: datos de mercado (el cliente los aporta), trading ni backtesting (las operaciones las calcula el cliente; el servidor solo las dibuja y resume), dibujos interactivos, base de datos, usuarios o sesiones, ni un runtime completo de Pine.
 

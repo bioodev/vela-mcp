@@ -76,6 +76,7 @@ Gráficos generados por el propio servidor con datos sintéticos.
 
 - `drawings` (hasta 200): `hline` (línea de precio con etiqueta en el eje), `trendline` (con `extend` `right` o `both`), `rect`/`zone` (zonas de oferta o demanda, rangos), `fib` (retroceso con niveles configurables), `label`/`note` (texto anclado) y `marker` (marcador nativo en una vela).
 - `trades` (hasta 500): `{ side, entry:{time,price}, exit?, stopLoss?, takeProfit?, qty?, label? }`. Dibuja flechas de entrada y salida, una caja de posición con la zona de TP (verde) y la de SL (roja), el R:R (`R:R 1:2.5`) y la distancia en % de TP y SL, y, si hay salida, una línea entrada→salida coloreada por resultado con el P&L en %, absoluto (con `qty`) y en R. Se valida que el SL y el TP estén del lado correcto y que la salida sea posterior a la entrada.
+- `options.locale` (`"es"` por defecto, o `"en"`) fija el idioma de los textos que genera el sistema (recuadro de resumen, «Salida», «Largo»/«Corto», botón de descarga) y el formato numérico: coma decimal en `es` y punto en `en`, tanto en las etiquetas como en el eje de precio, sin separador de miles. Los textos que pasas tú (`label`, títulos, nombres de series) no se traducen.
 - `options.tradeSummary: true` añade un recuadro con nº de operaciones, ganadoras y perdedoras, % de acierto, P&L total y R promedio. La respuesta incluye además las estadísticas de cada operación (`trades`) y el resumen (`tradeSummary`).
 
 ```json

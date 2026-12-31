@@ -24,7 +24,7 @@ Fuente del diagrama: [arquitectura.trama](arquitectura.trama).
 2. Zod valida y limita la entrada. `ohlcvText` se parsea a velas.
 3. Si hay `pinetsCode` o `indicatorName`, el intérprete de Pine ejecuta el script barra por barra (con los `inputs` sobrescritos) y produce series, rellenos, marcadores, fondos y señales. Un error de Pine devuelve `isError` con el número de línea.
 4. Si hay `drawings` o `trades` (solo gráficos de velas), `buildOverlay` valida que las operaciones y los marcadores caigan dentro de las velas, calcula R:R, P&L y el resumen, y prepara la carga útil: `hline` → líneas de precio nativas, `marker` y flechas de operaciones → marcadores nativos (junto a los de Pine), el resto → datos del primitive.
-5. `renderHtml` produce el HTML con todos los datos escapados.
+5. `renderHtml` produce el HTML con todos los datos escapados. Los textos generados por el sistema y el formato numérico salen de `src/i18n.ts` (`options.locale`, `es` por defecto; sin dependencias, con `Intl`); el eje de precio usa el mismo formato que las etiquetas (`localization.priceFormatter`) y el de tiempo `localization.locale`.
 6. Si `ENABLE_SCREENSHOTS=true` y se pidió png/jpg, Chrome abre el HTML, se toma la captura y se guarda con una clave `charts/<uuid>.<ext>`.
 7. La respuesta incluye `html`, `plots`, `signals`, `imageUrl` si procede, `trades` y `tradeSummary` si hubo operaciones, y `renderTime`.
 
