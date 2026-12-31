@@ -1,5 +1,4 @@
-import { readFileSync, writeFileSync, existsSync } from 'fs';
-import { resolve } from 'path';
+import { loadStore, writeJsonAtomic } from './utils/json-store.js';
 
 export interface IndicatorEntry {
   code: string;
@@ -123,40 +122,32 @@ plot(0, "Zero", color=sqzOn ? color.black : color.gray, style=plot.style_cross, 
   },
 };
 
-const INDICATORS_PATH = resolve(process.env.INDICATORS_PATH ?? './indicators.json');
-
 // Nombres válidos: evita claves peligrosas (__proto__, constructor…) y entradas absurdas.
 export const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}$/;
 const RESERVED = new Set(['__proto__', 'constructor', 'prototype']);
 const has = (o: object, k: string) => Object.hasOwn(o, k);
 
-let custom: Record<string, Omit<IndicatorEntry, 'builtin'>> = Object.create(null);
-
-function load() {
-  if (!existsSync(INDICATORS_PATH)) return;
-  try {
-    custom = Object.assign(Object.create(null), JSON.parse(readFileSync(INDICATORS_PATH, 'utf8')));
-  } catch {
-    custom = Object.create(null);
-  }
-}
+type Stored = Omit<IndicatorEntry, 'builtin'>;
+// defaults: data/defaults/indicators.json (versionado). user: VELA_DATA_DIR/indicators.json (ignorado por git).
+const store = loadStore<Stored>('indicators.json', 'INDICATORS_PATH');
+const defaults: Record<string, Stored> = Object.assign(Object.create(null), store.defaults);
+const custom: Record<string, Stored> = Object.assign(Object.create(null), store.user);
 
 function save() {
-  writeFileSync(INDICATORS_PATH, JSON.stringify(custom, null, 2), 'utf8');
+  writeJsonAtomic(store.userPath, custom);
 }
-
-load();
 
 export function getIndicator(name: string): IndicatorEntry | undefined {
   if (has(BUILT_IN, name)) return BUILT_IN[name];
   if (has(custom, name)) return { ...custom[name], builtin: false };
+  if (has(defaults, name)) return { ...defaults[name], builtin: false };
   return undefined;
 }
 
 export function listIndicators(): Record<string, IndicatorEntry> {
   const result: Record<string, IndicatorEntry> = {};
   for (const [k, v] of Object.entries(BUILT_IN)) result[k] = v;
-  for (const [k, v] of Object.entries(custom)) result[k] = { ...v, builtin: false };
+  for (const [k, v] of Object.entries({ ...defaults, ...custom })) result[k] = { ...v, builtin: false };
   return result;
 }
 
@@ -169,7 +160,10 @@ export function upsertIndicator(name: string, code: string, description: string)
 
 export function deleteIndicator(name: string): void {
   if (has(BUILT_IN, name)) throw new Error(`"${name}" is a built-in indicator and cannot be deleted.`);
-  if (!has(custom, name)) throw new Error(`Indicator "${name}" not found.`);
+  if (!has(custom, name)) {
+    if (has(defaults, name)) throw new Error(`"${name}" is a default indicator shipped with the server and cannot be deleted (you can override it with upsert).`);
+    throw new Error(`Indicator "${name}" not found.`);
+  }
   delete custom[name];
   save();
 }

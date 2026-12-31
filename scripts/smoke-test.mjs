@@ -114,6 +114,8 @@ await check('analyze_pine_code', async () => {
 });
 
 await check('manage_themes list/upsert/get/delete', async () => {
+  const listed = await call('manage_themes', { action: 'list' });
+  if (!JSON.stringify(listed.data).includes('crypto-neon')) throw new Error('falta el tema por defecto crypto-neon (data/defaults)');
   const name = `smoke-${Date.now()}`;
   const theme = { background: '#000000', text: '#ffffff', grid: '#111111', border: '#222222', up: '#00ff00', down: '#ff0000' };
   for (const args of [{ action: 'list' }, { action: 'upsert', name, theme }, { action: 'get', name }, { action: 'delete', name }]) {
@@ -124,6 +126,8 @@ await check('manage_themes list/upsert/get/delete', async () => {
 });
 
 await check('manage_indicators list/upsert/get/delete', async () => {
+  const listed = await call('manage_indicators', { action: 'list' });
+  if (!JSON.stringify(listed.data).includes('rsi_macd_combo')) throw new Error('falta el indicador por defecto rsi_macd_combo (data/defaults)');
   const name = `smoke_${Date.now()}`;
   const code = '//@version=5\nindicator("S")\nplot(ta.sma(close, 5), "S")';
   for (const args of [{ action: 'list' }, { action: 'upsert', name, description: 'smoke', code }, { action: 'get', name }, { action: 'delete', name }]) {

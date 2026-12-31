@@ -1,6 +1,5 @@
-import { readFileSync, writeFileSync, existsSync } from 'fs';
-import { resolve } from 'path';
 import { safeColor } from './utils/sanitize.js';
+import { loadStore, writeJsonAtomic } from './utils/json-store.js';
 
 export interface Theme {
   background: string;
@@ -43,32 +42,24 @@ const BUILT_IN: Record<string, Theme> = {
   },
 };
 
-const THEMES_PATH = resolve(process.env.THEMES_PATH ?? './themes.json');
-
 // Nombres válidos: evita claves peligrosas (__proto__, constructor…) y entradas absurdas.
 export const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}$/;
 const RESERVED = new Set(['__proto__', 'constructor', 'prototype']);
 const has = (o: object, k: string) => Object.hasOwn(o, k);
 
-let custom: Record<string, Theme> = Object.create(null);
-
-function load() {
-  if (!existsSync(THEMES_PATH)) return;
-  try {
-    custom = Object.assign(Object.create(null), JSON.parse(readFileSync(THEMES_PATH, 'utf8')));
-  } catch {
-    custom = Object.create(null);
-  }
-}
+// defaults: data/defaults/themes.json (versionado). user: VELA_DATA_DIR/themes.json (ignorado por git).
+const store = loadStore<Theme>('themes.json', 'THEMES_PATH');
+const defaults: Record<string, Theme> = Object.assign(Object.create(null), store.defaults);
+const custom: Record<string, Theme> = Object.assign(Object.create(null), store.user);
 
 function save() {
-  writeFileSync(THEMES_PATH, JSON.stringify(custom, null, 2), 'utf8');
+  writeJsonAtomic(store.userPath, custom);
 }
 
-load();
-
 export function getTheme(name: string): Theme | undefined {
-  return (has(custom, name) ? custom[name] : undefined) ?? (has(BUILT_IN, name) ? BUILT_IN[name] : undefined);
+  return (has(custom, name) ? custom[name] : undefined)
+    ?? (has(defaults, name) ? defaults[name] : undefined)
+    ?? (has(BUILT_IN, name) ? BUILT_IN[name] : undefined);
 }
 
 export function listThemes(): Record<string, ThemeEntry> {
@@ -76,7 +67,7 @@ export function listThemes(): Record<string, ThemeEntry> {
   for (const [k, v] of Object.entries(BUILT_IN)) {
     result[k] = { theme: v, builtin: true };
   }
-  for (const [k, v] of Object.entries(custom)) {
+  for (const [k, v] of Object.entries({ ...defaults, ...custom })) {
     result[k] = { theme: v, builtin: false };
   }
   return result;
@@ -91,7 +82,10 @@ export function upsertTheme(name: string, theme: Theme): void {
 
 export function deleteTheme(name: string): void {
   if (has(BUILT_IN, name)) throw new Error(`"${name}" is a built-in theme and cannot be deleted.`);
-  if (!has(custom, name)) throw new Error(`Theme "${name}" not found.`);
+  if (!has(custom, name)) {
+    if (has(defaults, name)) throw new Error(`"${name}" is a default theme shipped with the server and cannot be deleted (you can override it with upsert).`);
+    throw new Error(`Theme "${name}" not found.`);
+  }
   delete custom[name];
   save();
 }

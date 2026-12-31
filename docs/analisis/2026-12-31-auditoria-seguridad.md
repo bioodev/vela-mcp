@@ -48,7 +48,7 @@ Alcance: todo el código de `src/`, `docker-compose.yml`, `scripts/` y la config
 - Todo el JSON embebido pasa por `safeJson`, que impide `</script>` y `<!--`.
 - Colores (tema, overrides, series): validados con una lista restringida (hex, nombre CSS, `rgb()`/`hsl()` simples); si no cumplen se usa el valor por defecto.
 - Probado: `</script><script>alert(1)</script>'"` en `symbol`, `timeframe` y el nombre de una serie no produce ninguna etiqueta `script` adicional.
-- Persisten, por diseño, dos limitaciones: los HTML dependen de unpkg (ahora fijado con SRI) y los ejemplos de `examples/` son archivos estáticos antiguos sin SRI.
+- Persisten, por diseño, dos limitaciones: los HTML dependen de unpkg (ahora fijado con SRI) y los ejemplos de `examples/` eran archivos estáticos antiguos sin SRI (corregido: se regeneran con `pnpm examples`).
 
 ### Puppeteer
 
@@ -60,7 +60,7 @@ Alcance: todo el código de `src/`, `docker-compose.yml`, `scripts/` y la config
 
 ### Rutas de archivo
 
-- `themes.json` e `indicators.json` salen solo de variables de entorno del operador. Los nombres elegidos por el cliente son claves JSON y nunca forman parte de una ruta: no hay path traversal.
+- `themes.json` e `indicators.json` (ahora en `VELA_DATA_DIR`, antes en la raíz) salen solo de variables de entorno del operador. Los nombres elegidos por el cliente son claves JSON y nunca forman parte de una ruta: no hay path traversal.
 - Las imágenes usan `charts/<uuid v4>.<png|jpg>`, con UUID generado en el servidor; el cliente no controla el nombre.
 - Las escrituras de los almacenes son síncronas y no atómicas. Si el proceso muere a mitad de una escritura el archivo puede quedar corrupto (se recarga como vacío). Riesgo de integridad bajo, no corregido.
 

@@ -1,6 +1,7 @@
 node_modules/
 dist/
 charts/
+data/user/
 out/
 .env*
 !.env.example

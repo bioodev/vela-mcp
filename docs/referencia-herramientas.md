@@ -173,7 +173,7 @@ Returns: indicator name, category (`momentum`/`trend`/`volatility`/`volume`), co
 
 ### `manage_themes`
 
-Create, update, list, get, or delete named color themes. Built-in themes are read-only. Custom themes persist to `themes.json`.
+Create, update, list, get, or delete named color themes. Built-in themes are read-only. Default themes (`data/defaults/themes.json`) can be overridden but not deleted. Custom themes persist to `$VELA_DATA_DIR/themes.json` (default `./data/user/`).
 
 #### Actions
 
@@ -231,7 +231,7 @@ All six fields are required. Use this theme in `generate_chart` via `options.the
 
 ### `manage_indicators`
 
-Create, update, list, get, or delete named Pine Script v5 indicators. Built-in indicators are read-only. Custom indicators persist to `indicators.json`.
+Create, update, list, get, or delete named Pine Script v5 indicators. Built-in indicators are read-only. Default indicators (`data/defaults/indicators.json`) can be overridden but not deleted. Custom indicators persist to `$VELA_DATA_DIR/indicators.json` (default `./data/user/`).
 
 Once saved, use an indicator by name in `generate_chart` via the `indicatorName` field instead of repeating the full code.
 
@@ -313,8 +313,9 @@ PORT=3101 pnpm dev
 
 ### Custom theme or indicator not persisting
 
-- Check that the server has write permission to `THEMES_PATH` / `INDICATORS_PATH`.
-- Both default to the current working directory (`./themes.json`, `./indicators.json`).
+- Check that the server has write permission to `VELA_DATA_DIR` (default `./data/user`).
+- `THEMES_PATH` / `INDICATORS_PATH`, if set, override the location of each file.
+- Legacy `./themes.json` / `./indicators.json` in the working directory are migrated once into the data directory (see the server log).
 
 ### Multi-series Y-axis shows unwanted decimals
 

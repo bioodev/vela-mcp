@@ -30,8 +30,7 @@ jobs:
           MCP_URL: http://127.0.0.1:3100/mcp
           ENABLE_SCREENSHOTS: 'false'
           STORAGE_BACKEND: local
-          THEMES_PATH: ${{ runner.temp }}/themes.json
-          INDICATORS_PATH: ${{ runner.temp }}/indicators.json
+          VELA_DATA_DIR: ${{ runner.temp }}/vela-data
         run: |
           node dist/server.js > "$RUNNER_TEMP/server.log" 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:3100/health && break; sleep 1; done
