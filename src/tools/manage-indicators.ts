@@ -8,7 +8,7 @@ const ManageIndicatorsSchema = z.discriminatedUnion('action', [
   }),
   z.object({
     action: z.literal('get').describe('Get the full Pine Script code and description for a specific indicator'),
-    name: z.string().describe('Indicator name (e.g. "rsi", "macd", "my-custom-indicator")'),
+    name: z.string().max(64).describe('Indicator name (e.g. "rsi", "macd", "my-custom-indicator")'),
   }),
   z.object({
     action: z.literal('upsert').describe(
@@ -16,13 +16,13 @@ const ManageIndicatorsSchema = z.discriminatedUnion('action', [
       'Built-in names (rsi, macd, bollinger, ema_cross, sma, atr, roc, squeeze) are protected. ' +
       'Code must be valid Pine Script v5 starting with //@version=5.',
     ),
-    name: z.string().describe('Unique name for this indicator (snake_case recommended)'),
-    code: z.string().describe('Complete Pine Script v5 code. Must start with //@version=5 and include indicator() and at least one plot().'),
-    description: z.string().describe('Short description of what this indicator does and its key parameters'),
+    name: z.string().max(64).describe('Unique name for this indicator (snake_case recommended)'),
+    code: z.string().max(50_000).describe('Complete Pine Script v5 code. Must start with //@version=5 and include indicator() and at least one plot().'),
+    description: z.string().max(500).describe('Short description of what this indicator does and its key parameters'),
   }),
   z.object({
     action: z.literal('delete').describe('Delete a custom indicator. Built-in indicators cannot be deleted.'),
-    name: z.string().describe('Indicator name to delete'),
+    name: z.string().max(64).describe('Indicator name to delete'),
   }),
 ]);
 

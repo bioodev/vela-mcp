@@ -6,7 +6,7 @@ services:
     container_name: vela-mcp-garage
     restart: unless-stopped
     ports:
-      - "3900:3900" # API S3
+      - "127.0.0.1:3900:3900" # API S3, solo loopback
     environment:
       # Solo para desarrollo local — no reutilizar en producción
       GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-4b1e7c2d9f0a3e6b8c5d2f1a0e9b7c6d5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d}

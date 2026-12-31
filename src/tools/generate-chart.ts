@@ -9,6 +9,15 @@ import { compilePineScript } from '../pine/compiler.js';
 import { executeIndicator } from '../pine/runtime.js';
 import { parseOhlcvText } from '../utils/ohlcv-parser.js';
 import { getIndicator } from '../indicators.js';
+import { isSafeColor } from '../utils/sanitize.js';
+
+// Límites de entrada (anti-DoS). Ajustables aquí; ver docs/analisis/2026-12-31-auditoria-seguridad.md
+const MAX_POINTS = 50_000;     // velas o puntos por serie
+const MAX_SERIES = 50;         // series por gráfico
+const MAX_TEXT = 5_000_000;    // caracteres de ohlcvText
+const MAX_CODE = 50_000;       // caracteres de Pine Script
+const label = (max = 200) => z.string().max(max);
+const colorStr = () => z.string().max(64).refine(isSafeColor, 'Invalid color (use hex, rgb()/hsl() or a CSS color name)');
 
 const CandlestickSchema = z.object({
   time: z.number().describe('Unix timestamp in seconds (e.g. 1704067200 = 2024-01-01 00:00 UTC)'),
@@ -20,34 +29,34 @@ const CandlestickSchema = z.object({
 });
 
 const SeriesSchema = z.object({
-  name: z.string().describe('Display name for the series (e.g. "RSI", "SMA 20")'),
-  data: z.array(z.number()).describe('Array of values — must have the same length as ohlcv. Use NaN for missing values at the start (warm-up period).'),
+  name: label().describe('Display name for the series (e.g. "RSI", "SMA 20")'),
+  data: z.array(z.number()).max(MAX_POINTS).describe('Array of values — must have the same length as ohlcv. Use NaN for missing values at the start (warm-up period).'),
   type: z.enum(['line', 'histogram', 'area', 'baseline']).optional().describe('Series rendering type. Default: line'),
-  color: z.string().optional().describe('Hex color (e.g. "#2196f3"). Auto-assigned if omitted.'),
+  color: colorStr().optional().describe('Hex color (e.g. "#2196f3"). Auto-assigned if omitted.'),
   position: z.enum(['overlay', 'panel']).optional().describe('overlay: drawn on the price chart. panel: drawn in a separate panel below. Default: panel'),
 });
 
 const OptionsSchema = z.object({
-  width: z.number().int().positive().optional().describe(
+  width: z.number().int().min(1).max(8192).optional().describe(
     'Viewport width in pixels used only for PNG/JPG screenshot capture. ' +
     'The HTML file itself is fully responsive (100dvw/100dvh). Default: 1920.',
   ),
-  height: z.number().int().positive().optional().describe(
+  height: z.number().int().min(1).max(8192).optional().describe(
     'Viewport height in pixels used only for PNG/JPG screenshot capture. ' +
     'The HTML file itself is fully responsive (100dvw/100dvh). Default: 1080.',
   ),
-  theme: z.string().optional().describe(
+  theme: z.string().max(64).optional().describe(
     'Color theme name. ' +
     'Built-in: dark (default), light, nord, monokai, solarized, midnight. ' +
     'Custom themes created with manage_themes can also be used here by name. ' +
     'Unknown names fall back to dark.',
   ),
-  backgroundColor: z.string().optional().describe('Override background color. Hex (e.g. "#1a1a2e") or CSS color. Overrides theme.'),
-  textColor: z.string().optional().describe('Override axis label and text color. Overrides theme.'),
-  gridColor: z.string().optional().describe('Override grid line color. Overrides theme.'),
-  borderColor: z.string().optional().describe('Override axis border and scale separator color. Overrides theme.'),
-  upColor: z.string().optional().describe('Override bullish/positive candle color. Overrides theme. Default per theme (e.g. #26a69a for dark).'),
-  downColor: z.string().optional().describe('Override bearish/negative candle color. Overrides theme. Default per theme (e.g. #ef5350 for dark).'),
+  backgroundColor: colorStr().optional().describe('Override background color. Hex (e.g. "#1a1a2e") or CSS color. Overrides theme.'),
+  textColor: colorStr().optional().describe('Override axis label and text color. Overrides theme.'),
+  gridColor: colorStr().optional().describe('Override grid line color. Overrides theme.'),
+  borderColor: colorStr().optional().describe('Override axis border and scale separator color. Overrides theme.'),
+  upColor: colorStr().optional().describe('Override bullish/positive candle color. Overrides theme. Default per theme (e.g. #26a69a for dark).'),
+  downColor: colorStr().optional().describe('Override bearish/negative candle color. Overrides theme. Default per theme (e.g. #ef5350 for dark).'),
   showVolume: z.boolean().optional().describe('Show volume histogram on the main price chart. Default: true for standard charts.'),
   candleType: z.enum(['candlestick', 'bar', 'line', 'area', 'baseline']).optional().describe(
     'Price series style for standard OHLCV charts. Default: candlestick',
@@ -86,12 +95,12 @@ const GenerateChartSchema = z.object({
     'yield-curve: horizontal axis in months duration, for bond/rate curves. ' +
     'options: horizontal axis is strike price, for option chains or price distributions.',
   ),
-  ohlcv: z.array(CandlestickSchema).min(1).optional().describe(
+  ohlcv: z.array(CandlestickSchema).min(1).max(MAX_POINTS).optional().describe(
     'OHLCV data as JSON array, sorted ascending by time. ' +
     'Mutually exclusive with ohlcvText — provide one or the other. ' +
     'Recommended 30+ candles for indicators with warm-up periods.',
   ),
-  ohlcvText: z.string().optional().describe(
+  ohlcvText: z.string().max(MAX_TEXT).optional().describe(
     'OHLCV data as CSV or TSV text. Auto-detects delimiter (comma, tab, semicolon). ' +
     'First row must be a header. Accepted column names — ' +
     'time: time/timestamp/date/datetime/t/ts | ' +
@@ -99,14 +108,14 @@ const GenerateChartSchema = z.object({
     'time column accepts: Unix seconds, Unix milliseconds, or ISO 8601 date strings. ' +
     'Mutually exclusive with ohlcv — provide one or the other.',
   ),
-  pointData: z.array(PointDataSchema).optional().describe(
+  pointData: z.array(PointDataSchema).max(MAX_POINTS).optional().describe(
     'Required for yield-curve and options chart types. Array of {time, value} points. ' +
     'Not used for standard charts.',
   ),
   multiSeries: z.array(z.object({
-    name: z.string().describe('Series label (e.g. "Apple", "BTC", "Revenue Q1")'),
-    data: z.array(PointDataSchema).min(1).describe('Array of {time, value} points for this series. time is Unix seconds or ISO 8601.'),
-    color: z.string().optional().describe('Hex color. Auto-assigned if omitted.'),
+    name: label().describe('Series label (e.g. "Apple", "BTC", "Revenue Q1")'),
+    data: z.array(PointDataSchema).min(1).max(MAX_POINTS).describe('Array of {time, value} points for this series. time is Unix seconds or ISO 8601.'),
+    color: colorStr().optional().describe('Hex color. Auto-assigned if omitted.'),
     type: z.enum(['line', 'area', 'histogram', 'baseline']).optional().describe('Series type. Default: line'),
     priceFormat: z.object({
       type: z.enum(['price', 'volume', 'percent']).describe(
@@ -126,20 +135,20 @@ const GenerateChartSchema = z.object({
       'Omit for default price formatting. ' +
       'For non-price data (quantities, counts, temperatures) use { type: "price", precision: 0, minMove: 1 }.',
     ),
-  })).optional().describe(
+  })).max(MAX_SERIES).optional().describe(
     'Multi-series comparison mode: each series carries its own {time, value} data. ' +
     'Use this to compare independent time series (prices, metrics, counts, any numeric data) without OHLCV. ' +
     'When multiSeries is provided, ohlcv/ohlcvText are not required. ' +
     'Examples: product quantities, stock comparisons, sensor readings, revenue by product.',
   ),
-  series: z.array(SeriesSchema).optional().describe('Indicator overlay/panel series aligned to ohlcv. Mutually exclusive with pinetsCode and indicatorName.'),
-  pinetsCode: z.string().optional().describe('Mode B: Pine Script v5 code. Must start with //@version=5 and include an indicator() call and at least one plot(). Mutually exclusive with series and indicatorName.'),
-  indicatorName: z.string().optional().describe('Mode C: Name of a saved indicator (built-in or custom). Use manage_indicators to list available names. Mutually exclusive with pinetsCode and series.'),
-  symbol: z.string().describe(
+  series: z.array(SeriesSchema).max(MAX_SERIES).optional().describe('Indicator overlay/panel series aligned to ohlcv. Mutually exclusive with pinetsCode and indicatorName.'),
+  pinetsCode: z.string().max(MAX_CODE).optional().describe('Mode B: Pine Script v5 code. Must start with //@version=5 and include an indicator() call and at least one plot(). Mutually exclusive with series and indicatorName.'),
+  indicatorName: z.string().max(64).optional().describe('Mode C: Name of a saved indicator (built-in or custom). Use manage_indicators to list available names. Mutually exclusive with pinetsCode and series.'),
+  symbol: label().describe(
     'Title label shown in the chart header. Can be anything: "BTC/USDT", "EUR/USD", ' +
     '"Monthly Revenue", "Temperature — Server Room A", "Product Inventory Q1". Purely cosmetic.',
   ),
-  timeframe: z.string().describe(
+  timeframe: label().describe(
     'Subtitle label shown next to the title. Can be anything: "1h", "4h", "1d", ' +
     '"weekly", "monthly", "2024", "Jan–Jun". Purely cosmetic.',
   ),

@@ -1,14 +1,17 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
+import { isSafeColor } from '../utils/sanitize.js';
 import { listThemes, getTheme, upsertTheme, deleteTheme } from '../themes.js';
 
+const color = () => z.string().max(64).refine(isSafeColor, 'Invalid color (use hex, rgb()/hsl() or a CSS color name)');
+
 const ThemeSchema = z.object({
-  background: z.string().describe('Background color (hex)'),
-  text:       z.string().describe('Axis label / text color (hex)'),
-  grid:       z.string().describe('Grid line color (hex)'),
-  border:     z.string().describe('Axis border / scale separator color (hex)'),
-  up:         z.string().describe('Bullish / positive color (hex)'),
-  down:       z.string().describe('Bearish / negative color (hex)'),
+  background: color().describe('Background color (hex)'),
+  text:       color().describe('Axis label / text color (hex)'),
+  grid:       color().describe('Grid line color (hex)'),
+  border:     color().describe('Axis border / scale separator color (hex)'),
+  up:         color().describe('Bullish / positive color (hex)'),
+  down:       color().describe('Bearish / negative color (hex)'),
 });
 
 const ManageThemesSchema = z.discriminatedUnion('action', [
@@ -17,16 +20,16 @@ const ManageThemesSchema = z.discriminatedUnion('action', [
   }),
   z.object({
     action: z.literal('get').describe('Get the full color values for a specific theme'),
-    name:   z.string().describe('Theme name'),
+    name:   z.string().max(64).describe('Theme name'),
   }),
   z.object({
     action: z.literal('upsert').describe('Create or update a custom theme. Built-in names are protected.'),
-    name:   z.string().describe('Theme name (must not be a built-in name)'),
+    name:   z.string().max(64).describe('Theme name (must not be a built-in name)'),
     theme:  ThemeSchema,
   }),
   z.object({
     action: z.literal('delete').describe('Delete a custom theme. Built-in themes cannot be deleted.'),
-    name:   z.string().describe('Theme name to delete'),
+    name:   z.string().max(64).describe('Theme name to delete'),
   }),
 ]);
 

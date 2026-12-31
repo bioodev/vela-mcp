@@ -125,14 +125,19 @@ plot(0, "Zero", color=sqzOn ? color.black : color.gray, style=plot.style_cross, 
 
 const INDICATORS_PATH = resolve(process.env.INDICATORS_PATH ?? './indicators.json');
 
-let custom: Record<string, Omit<IndicatorEntry, 'builtin'>> = {};
+// Nombres válidos: evita claves peligrosas (__proto__, constructor…) y entradas absurdas.
+export const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}$/;
+const RESERVED = new Set(['__proto__', 'constructor', 'prototype']);
+const has = (o: object, k: string) => Object.hasOwn(o, k);
+
+let custom: Record<string, Omit<IndicatorEntry, 'builtin'>> = Object.create(null);
 
 function load() {
   if (!existsSync(INDICATORS_PATH)) return;
   try {
-    custom = JSON.parse(readFileSync(INDICATORS_PATH, 'utf8'));
+    custom = Object.assign(Object.create(null), JSON.parse(readFileSync(INDICATORS_PATH, 'utf8')));
   } catch {
-    custom = {};
+    custom = Object.create(null);
   }
 }
 
@@ -143,8 +148,8 @@ function save() {
 load();
 
 export function getIndicator(name: string): IndicatorEntry | undefined {
-  if (name in BUILT_IN) return BUILT_IN[name];
-  if (name in custom) return { ...custom[name], builtin: false };
+  if (has(BUILT_IN, name)) return BUILT_IN[name];
+  if (has(custom, name)) return { ...custom[name], builtin: false };
   return undefined;
 }
 
@@ -156,14 +161,15 @@ export function listIndicators(): Record<string, IndicatorEntry> {
 }
 
 export function upsertIndicator(name: string, code: string, description: string): void {
-  if (name in BUILT_IN) throw new Error(`"${name}" is a built-in indicator and cannot be overwritten. Choose a different name.`);
+  if (!NAME_RE.test(name) || RESERVED.has(name)) throw new Error('Invalid indicator name (1-64 chars: letters, digits, space, _ . -).');
+  if (has(BUILT_IN, name)) throw new Error(`"${name}" is a built-in indicator and cannot be overwritten. Choose a different name.`);
   custom[name] = { code, description };
   save();
 }
 
 export function deleteIndicator(name: string): void {
-  if (name in BUILT_IN) throw new Error(`"${name}" is a built-in indicator and cannot be deleted.`);
-  if (!(name in custom)) throw new Error(`Indicator "${name}" not found.`);
+  if (has(BUILT_IN, name)) throw new Error(`"${name}" is a built-in indicator and cannot be deleted.`);
+  if (!has(custom, name)) throw new Error(`Indicator "${name}" not found.`);
   delete custom[name];
   save();
 }

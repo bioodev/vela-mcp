@@ -1,18 +1,29 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/server';
-import { createMcpHonoApp, localhostHostValidation } from '@modelcontextprotocol/hono';
+import { hostHeaderValidation } from '@modelcontextprotocol/hono';
+import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { timingSafeEqual, createHash } from 'node:crypto';
 import { serve } from '@hono/node-server';
-import type { Hono } from 'hono';
 import { registerGenerateChart } from './tools/generate-chart.js';
 import { registerAnalyzePine } from './tools/analyze-pine.js';
 import { registerManageThemes } from './tools/manage-themes.js';
 import { registerManageIndicators } from './tools/manage-indicators.js';
 
 const PORT = parseInt(process.env.PORT ?? '3100', 10);
+// Seguridad: por defecto solo loopback. Para exponer en red hay que fijar HOST y MCP_AUTH_TOKEN.
+const HOST = process.env.HOST || '127.0.0.1';
+const AUTH_TOKEN = process.env.MCP_AUTH_TOKEN || '';
+const MAX_BODY_BYTES = parseInt(process.env.MAX_BODY_BYTES ?? String(10 * 1024 * 1024), 10);
+const csv = (v: string | undefined) => (v ?? '').split(',').map(x => x.trim()).filter(Boolean);
+const LOOPBACK_HOSTS = ['127.0.0.1', 'localhost', '::1', '[::1]'];
+const isLoopback = LOOPBACK_HOSTS.includes(HOST);
+
+const VERSION = '1.0.0';
 
 const server = new McpServer({
   name: 'vela-mcp',
-  version: '1.0.0',
+  version: VERSION,
 });
 
 registerGenerateChart(server);
@@ -352,6 +363,11 @@ The \`html\` field is a complete standalone file — save as \`.html\` and open 
   }),
 );
 
+if (!isLoopback && !AUTH_TOKEN) {
+  console.error(`HOST=${HOST} expone el servidor en red: define MCP_AUTH_TOKEN (o usa HOST=127.0.0.1). Abortando.`);
+  process.exit(1);
+}
+
 // Stateless: sin sesiones persistentes entre requests
 const transport = new WebStandardStreamableHTTPServerTransport({
   sessionIdGenerator: undefined,
@@ -359,20 +375,53 @@ const transport = new WebStandardStreamableHTTPServerTransport({
 
 await server.connect(transport);
 
-// createMcpHonoApp guarda el body JSON en c.get('parsedBody'), pero su tipo de retorno no lo declara
-const app = createMcpHonoApp() as unknown as Hono<{ Variables: { parsedBody?: unknown } }>;
+const app = new Hono();
 
-app.use('*', localhostHostValidation());
+// Hosts permitidos (protección contra DNS rebinding). En loopback: localhost/127.0.0.1/[::1].
+const allowedHosts = isLoopback
+  ? ['localhost', '127.0.0.1', '[::1]']
+  : [...new Set([HOST, ...csv(process.env.ALLOWED_HOSTS)])];
 
-app.all('/mcp', c =>
-  transport.handleRequest(c.req.raw, { parsedBody: c.get('parsedBody') }),
-);
+// Orígenes permitidos para peticiones de navegador. Los clientes MCP no-navegador no envían Origin.
+const allowedOrigins = csv(process.env.ALLOWED_ORIGINS);
+const loopbackOrigin = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+
+const digest = (v: string) => createHash('sha256').update(v).digest();
+function tokenOk(header: string | undefined): boolean {
+  if (!AUTH_TOKEN) return true;
+  const m = /^Bearer (.+)$/.exec(header ?? '');
+  if (!m) return false;
+  return timingSafeEqual(digest(m[1]), digest(AUTH_TOKEN)); // comparación en tiempo constante
+}
+
+app.use('/mcp', hostHeaderValidation(allowedHosts));
+app.use('/mcp', async (c, next) => {
+  const origin = c.req.header('origin');
+  if (origin && !allowedOrigins.includes(origin) && !(isLoopback && loopbackOrigin.test(origin))) {
+    return c.json({ jsonrpc: '2.0', error: { code: -32000, message: 'Origin no permitido' }, id: null }, 403);
+  }
+  return next();
+});
+app.use('/mcp', async (c, next) => {
+  if (!tokenOk(c.req.header('authorization'))) {
+    return c.json({ jsonrpc: '2.0', error: { code: -32001, message: 'No autorizado' }, id: null }, 401, {
+      'WWW-Authenticate': 'Bearer',
+    });
+  }
+  return next();
+});
+app.use('/mcp', bodyLimit({
+  maxSize: MAX_BODY_BYTES,
+  onError: c => c.json({ jsonrpc: '2.0', error: { code: -32000, message: 'Cuerpo demasiado grande' }, id: null }, 413),
+}));
+
+app.all('/mcp', c => transport.handleRequest(c.req.raw));
 
 app.get('/health', c =>
-  c.json({ status: 'ok', version: '1.0.0', tools: ['generate_chart', 'analyze_pine_code', 'manage_themes', 'manage_indicators'] }),
+  c.json({ status: 'ok', version: VERSION, tools: ['generate_chart', 'analyze_pine_code', 'manage_themes', 'manage_indicators'] }),
 );
 
-serve({ fetch: app.fetch, port: PORT }, () => {
-  console.log(`vela-mcp running on http://localhost:${PORT}`);
-  console.log(`MCP endpoint: http://localhost:${PORT}/mcp`);
+serve({ fetch: app.fetch, port: PORT, hostname: HOST }, () => {
+  console.log(`vela-mcp ${VERSION} escuchando en http://${HOST}:${PORT}`);
+  console.log(`Endpoint MCP: http://${HOST}:${PORT}/mcp${AUTH_TOKEN ? ' (requiere Authorization: Bearer)' : ''}`);
 });

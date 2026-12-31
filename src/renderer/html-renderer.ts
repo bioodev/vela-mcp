@@ -1,8 +1,11 @@
 import type { CandlestickData, SeriesInput, ChartConfig, PlotConfig, PointData, MultiSeriesItem } from '../types.js';
 import { resolveTheme, type Theme } from '../themes.js';
+import { escapeHtml, jsString, safeColor, safeJson } from '../utils/sanitize.js';
 
-const LIGHTWEIGHT_CHARTS_CDN =
+// Versión fijada con Subresource Integrity: si el CDN sirve otro contenido, el navegador lo rechaza.
+export const LIGHTWEIGHT_CHARTS_CDN =
   'https://unpkg.com/lightweight-charts@5.2.0/dist/lightweight-charts.standalone.production.js';
+const LIGHTWEIGHT_CHARTS_SRI = 'sha384-q1KYLSKHgBnW5tWYGGR8+6YV4/iPy31dILoF2I1OD7XiVUvHEp/TaxIQVmB0j3R2';
 
 function detectLayout(series: SeriesInput[], config: ChartConfig): 'single' | 'dual' | 'triple' {
   if (config.layout && config.layout !== 'auto') return config.layout;
@@ -49,14 +52,14 @@ function renderStandardChart(
   const overlaySeries = series.filter(s => s.position !== 'panel');
   const panelSeries   = series.filter(s => s.position === 'panel');
 
-  const ohlcvJson   = JSON.stringify(ohlcv);
-  const overlayJson = JSON.stringify(overlaySeries.map((s, i) => ({ ...s, color: s.color ?? seriesColor(i) })));
+  const ohlcvJson   = safeJson(ohlcv);
+  const overlayJson = safeJson(overlaySeries.map((s, i) => ({ ...s, color: safeColor(s.color, seriesColor(i)) })));
   // All panel series share panel1. panel2 only used when layout is explicitly 'triple'.
   const half        = Math.ceil(panelSeries.length / 2);
   const panel1Src   = layout === 'triple' ? panelSeries.slice(0, half)      : panelSeries;
   const panel2Src   = layout === 'triple' ? panelSeries.slice(half)         : [];
-  const panel1Json  = JSON.stringify(panel1Src.map((s, i) => ({ ...s, color: s.color ?? seriesColor(i + overlaySeries.length) })));
-  const panel2Json  = JSON.stringify(panel2Src.map((s, i) => ({ ...s, color: s.color ?? seriesColor(i + overlaySeries.length + half) })));
+  const panel1Json  = safeJson(panel1Src.map((s, i) => ({ ...s, color: safeColor(s.color, seriesColor(i + overlaySeries.length)) })));
+  const panel2Json  = safeJson(panel2Src.map((s, i) => ({ ...s, color: safeColor(s.color, seriesColor(i + overlaySeries.length + half)) })));
 
   return `
   var ohlcv = ${ohlcvJson};
@@ -66,12 +69,12 @@ function renderStandardChart(
 
   var chartOptions = {
     autoSize: true,
-    layout: { background: { type: 'solid', color: '${bg}' }, textColor: '${textColor}' },
-    grid: { vertLines: { color: '${gridColor}' }, horzLines: { color: '${gridColor}' } },
+    layout: { background: { type: 'solid', color: ${jsString(bg)} }, textColor: ${jsString(textColor)} },
+    grid: { vertLines: { color: ${jsString(gridColor)} }, horzLines: { color: ${jsString(gridColor)} } },
     crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
     leftPriceScale: { visible: false },
-    rightPriceScale: { borderColor: '${theme.border}', mode: ${scaleMode}, minimumWidth: 80 },
-    timeScale: { borderColor: '${theme.border}', timeVisible: true, rightOffset: 5 },
+    rightPriceScale: { borderColor: ${jsString(theme.border)}, mode: ${scaleMode}, minimumWidth: 80 },
+    timeScale: { borderColor: ${jsString(theme.border)}, timeVisible: true, rightOffset: 5 },
   };
 
   var mainChart = LightweightCharts.createChart(document.getElementById('main-chart'), chartOptions);
@@ -90,14 +93,14 @@ function renderStandardChart(
     var ser = addTypedSeries(chart, s.type, s.color, s.name, mapped);
     ser.setData(mapped);
     (s.priceLines || []).forEach(function(pl) {
-      ser.createPriceLine({ price: pl.price, color: pl.color || '${theme.border}', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: pl.title || '' });
+      ser.createPriceLine({ price: pl.price, color: pl.color || ${jsString(theme.border)}, lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: pl.title || '' });
     });
   }
 
-  var UP = '${theme.up}';
-  var DOWN = '${theme.down}';
+  var UP = ${jsString(theme.up)};
+  var DOWN = ${jsString(theme.down)};
   var priceSeries;
-  var candleType = '${candleType}';
+  var candleType = ${jsString(candleType)};
   if (candleType === 'bar') {
     priceSeries = mainChart.addSeries(LightweightCharts.BarSeries, { upColor: UP, downColor: DOWN });
     priceSeries.setData(ohlcv);
@@ -164,8 +167,8 @@ function renderYieldCurveChart(
   bg: string, textColor: string, gridColor: string,
 ): string {
   const scaleMode = priceScaleMode(config.priceScale);
-  const pointsJson  = JSON.stringify(points);
-  const extraJson   = JSON.stringify(series.map((s, i) => ({ ...s, color: s.color ?? seriesColor(i + 1) })));
+  const pointsJson  = safeJson(points);
+  const extraJson   = safeJson(series.map((s, i) => ({ ...s, color: safeColor(s.color, seriesColor(i + 1)) })));
 
   return `
   var points = ${pointsJson};
@@ -173,11 +176,11 @@ function renderYieldCurveChart(
 
   var yieldChart = LightweightCharts.createYieldCurveChart(document.getElementById('main-chart'), {
     autoSize: true,
-    layout: { background: { type: 'solid', color: '${bg}' }, textColor: '${textColor}' },
-    grid: { vertLines: { color: '${gridColor}' }, horzLines: { color: '${gridColor}' } },
+    layout: { background: { type: 'solid', color: ${jsString(bg)} }, textColor: ${jsString(textColor)} },
+    grid: { vertLines: { color: ${jsString(gridColor)} }, horzLines: { color: ${jsString(gridColor)} } },
     leftPriceScale: { visible: false },
-    rightPriceScale: { borderColor: '${theme.border}', mode: ${scaleMode}, minimumWidth: 80 },
-    timeScale: { borderColor: '${theme.border}', rightOffset: 3 },
+    rightPriceScale: { borderColor: ${jsString(theme.border)}, mode: ${scaleMode}, minimumWidth: 80 },
+    timeScale: { borderColor: ${jsString(theme.border)}, rightOffset: 3 },
     yieldCurve: { baseResolution: 1, minimumTimeRange: 10, startTimeRange: 3 },
     handleScroll: true,
     handleScale: true,
@@ -207,8 +210,8 @@ function renderOptionsChart(
   bg: string, textColor: string, gridColor: string,
 ): string {
   const scaleMode = priceScaleMode(config.priceScale);
-  const pointsJson = JSON.stringify(points);
-  const extraJson  = JSON.stringify(series.map((s, i) => ({ ...s, color: s.color ?? seriesColor(i + 1) })));
+  const pointsJson = safeJson(points);
+  const extraJson  = safeJson(series.map((s, i) => ({ ...s, color: safeColor(s.color, seriesColor(i + 1)) })));
 
   return `
   var points = ${pointsJson};
@@ -216,11 +219,11 @@ function renderOptionsChart(
 
   var optChart = LightweightCharts.createOptionsChart(document.getElementById('main-chart'), {
     autoSize: true,
-    layout: { background: { type: 'solid', color: '${bg}' }, textColor: '${textColor}' },
-    grid: { vertLines: { color: '${gridColor}' }, horzLines: { color: '${gridColor}' } },
+    layout: { background: { type: 'solid', color: ${jsString(bg)} }, textColor: ${jsString(textColor)} },
+    grid: { vertLines: { color: ${jsString(gridColor)} }, horzLines: { color: ${jsString(gridColor)} } },
     leftPriceScale: { visible: false },
-    rightPriceScale: { borderColor: '${theme.border}', mode: ${scaleMode}, minimumWidth: 80 },
-    timeScale: { borderColor: '${theme.border}', rightOffset: 3 },
+    rightPriceScale: { borderColor: ${jsString(theme.border)}, mode: ${scaleMode}, minimumWidth: 80 },
+    timeScale: { borderColor: ${jsString(theme.border)}, rightOffset: 3 },
   });
 
   window.__charts.push(optChart);
@@ -246,19 +249,19 @@ function renderMultiSeriesChart(
   bg: string, textColor: string, gridColor: string,
 ): string {
   const scaleMode = priceScaleMode(config.priceScale);
-  const itemsJson = JSON.stringify(items.map((s, i) => ({ ...s, color: s.color ?? seriesColor(i) })));
+  const itemsJson = safeJson(items.map((s, i) => ({ ...s, color: safeColor(s.color, seriesColor(i)) })));
 
   return `
   var items = ${itemsJson};
 
   var chart = LightweightCharts.createChart(document.getElementById('main-chart'), {
     autoSize: true,
-    layout: { background: { type: 'solid', color: '${bg}' }, textColor: '${textColor}' },
-    grid: { vertLines: { color: '${gridColor}' }, horzLines: { color: '${gridColor}' } },
+    layout: { background: { type: 'solid', color: ${jsString(bg)} }, textColor: ${jsString(textColor)} },
+    grid: { vertLines: { color: ${jsString(gridColor)} }, horzLines: { color: ${jsString(gridColor)} } },
     crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
     leftPriceScale: { visible: false },
-    rightPriceScale: { borderColor: '${theme.border}', mode: ${scaleMode}, minimumWidth: 80 },
-    timeScale: { borderColor: '${theme.border}', timeVisible: true, rightOffset: 5 },
+    rightPriceScale: { borderColor: ${jsString(theme.border)}, mode: ${scaleMode}, minimumWidth: 80 },
+    timeScale: { borderColor: ${jsString(theme.border)}, timeVisible: true, rightOffset: 5 },
   });
   window.__charts.push(chart);
 
@@ -317,8 +320,8 @@ export function renderHtml(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${config.symbol} — ${config.timeframe}</title>
-<script src="${LIGHTWEIGHT_CHARTS_CDN}"></script>
+<title>${escapeHtml(config.symbol)} — ${escapeHtml(config.timeframe)}</title>
+<script src="${LIGHTWEIGHT_CHARTS_CDN}" integrity="${LIGHTWEIGHT_CHARTS_SRI}" crossorigin="anonymous"></script>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { background: ${bg}; color: ${textColor}; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; overflow: hidden; }
@@ -337,8 +340,8 @@ export function renderHtml(
 <body>
 <div id="wrapper">
   <div id="header">
-    <span class="symbol">${config.symbol}</span>
-    <span class="tf">${config.timeframe}</span>
+    <span class="symbol">${escapeHtml(config.symbol)}</span>
+    <span class="tf">${escapeHtml(config.timeframe)}</span>
     ${chartTypeLabel ? `<span class="type-badge">${chartTypeLabel}</span>` : ''}
     <span class="spacer"></span>
     <button id="btn-export" title="Export as PNG">
@@ -401,6 +404,11 @@ export function renderHtml(
   window.__charts = [];
   ${chartScript}
 
+  // autoSize puede medir el contenedor después de crear el gráfico: reajustar al ancho final
+  requestAnimationFrame(function() {
+    window.__charts.forEach(function(c) { c.timeScale().fitContent(); });
+  });
+
   // Export button
   document.getElementById('btn-export').addEventListener('click', function() {
     var canvases = window.__charts.map(function(c) { return c.takeScreenshot(); });
@@ -414,14 +422,14 @@ export function renderHtml(
     var ctx = out.getContext('2d');
 
     // Draw header background + text
-    ctx.fillStyle = '${bg}';
+    ctx.fillStyle = ${jsString(bg)};
     ctx.fillRect(0, 0, out.width, headerH);
-    ctx.fillStyle = '${textColor}';
+    ctx.fillStyle = ${jsString(textColor)};
     ctx.font = 'bold 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText('${config.symbol}', 16, 23);
+    ctx.fillText(${jsString(config.symbol)}, 16, 23);
     ctx.font = '13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
     ctx.globalAlpha = 0.6;
-    ctx.fillText('${config.timeframe}', 16 + ctx.measureText('${config.symbol}  ').width + 4, 23);
+    ctx.fillText(${jsString(config.timeframe)}, 16 + ctx.measureText(${jsString(config.symbol + '  ')}).width + 4, 23);
     ctx.globalAlpha = 1;
 
     // Draw chart canvases below header
@@ -429,8 +437,8 @@ export function renderHtml(
     canvases.forEach(function(c) { ctx.drawImage(c, 0, y); y += c.height; });
 
     var link = document.createElement('a');
-    var slug = '${config.symbol}'.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase();
-    link.download = slug + '-${config.timeframe}.png';
+    var slug = ${jsString(config.symbol)}.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase();
+    link.download = slug + '-' + ${jsString(config.timeframe)}.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase() + '.png';
     link.href = out.toDataURL('image/png');
     link.click();
   });

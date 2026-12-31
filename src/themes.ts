@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { resolve } from 'path';
+import { safeColor } from './utils/sanitize.js';
 
 export interface Theme {
   background: string;
@@ -44,14 +45,19 @@ const BUILT_IN: Record<string, Theme> = {
 
 const THEMES_PATH = resolve(process.env.THEMES_PATH ?? './themes.json');
 
-let custom: Record<string, Theme> = {};
+// Nombres válidos: evita claves peligrosas (__proto__, constructor…) y entradas absurdas.
+export const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}$/;
+const RESERVED = new Set(['__proto__', 'constructor', 'prototype']);
+const has = (o: object, k: string) => Object.hasOwn(o, k);
+
+let custom: Record<string, Theme> = Object.create(null);
 
 function load() {
   if (!existsSync(THEMES_PATH)) return;
   try {
-    custom = JSON.parse(readFileSync(THEMES_PATH, 'utf8'));
+    custom = Object.assign(Object.create(null), JSON.parse(readFileSync(THEMES_PATH, 'utf8')));
   } catch {
-    custom = {};
+    custom = Object.create(null);
   }
 }
 
@@ -62,7 +68,7 @@ function save() {
 load();
 
 export function getTheme(name: string): Theme | undefined {
-  return custom[name] ?? BUILT_IN[name];
+  return (has(custom, name) ? custom[name] : undefined) ?? (has(BUILT_IN, name) ? BUILT_IN[name] : undefined);
 }
 
 export function listThemes(): Record<string, ThemeEntry> {
@@ -77,14 +83,15 @@ export function listThemes(): Record<string, ThemeEntry> {
 }
 
 export function upsertTheme(name: string, theme: Theme): void {
-  if (name in BUILT_IN) throw new Error(`"${name}" is a built-in theme and cannot be overwritten. Choose a different name.`);
+  if (!NAME_RE.test(name) || RESERVED.has(name)) throw new Error('Invalid theme name (1-64 chars: letters, digits, space, _ . -).');
+  if (has(BUILT_IN, name)) throw new Error(`"${name}" is a built-in theme and cannot be overwritten. Choose a different name.`);
   custom[name] = theme;
   save();
 }
 
 export function deleteTheme(name: string): void {
-  if (name in BUILT_IN) throw new Error(`"${name}" is a built-in theme and cannot be deleted.`);
-  if (!(name in custom)) throw new Error(`Theme "${name}" not found.`);
+  if (has(BUILT_IN, name)) throw new Error(`"${name}" is a built-in theme and cannot be deleted.`);
+  if (!has(custom, name)) throw new Error(`Theme "${name}" not found.`);
   delete custom[name];
   save();
 }
@@ -94,12 +101,14 @@ export function resolveTheme(
   overrides: Partial<Theme & { backgroundColor?: string; textColor?: string; gridColor?: string; borderColor?: string; upColor?: string; downColor?: string }>,
 ): Theme {
   const base = getTheme(themeName ?? 'dark') ?? BUILT_IN.dark;
+  // Todos los colores se validan: acaban dentro de CSS y JS del HTML generado.
+  const d = BUILT_IN.dark;
   return {
-    background: overrides.backgroundColor ?? base.background,
-    text:       overrides.textColor       ?? base.text,
-    grid:       overrides.gridColor       ?? base.grid,
-    border:     overrides.borderColor     ?? base.border,
-    up:         overrides.upColor         ?? base.up,
-    down:       overrides.downColor       ?? base.down,
+    background: safeColor(overrides.backgroundColor ?? base.background, d.background),
+    text:       safeColor(overrides.textColor       ?? base.text,       d.text),
+    grid:       safeColor(overrides.gridColor       ?? base.grid,       d.grid),
+    border:     safeColor(overrides.borderColor     ?? base.border,     d.border),
+    up:         safeColor(overrides.upColor         ?? base.up,         d.up),
+    down:       safeColor(overrides.downColor       ?? base.down,       d.down),
   };
 }
