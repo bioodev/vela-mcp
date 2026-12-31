@@ -179,7 +179,8 @@ function renderYieldCurveChart(
     layout: { background: { type: 'solid', color: ${jsString(bg)} }, textColor: ${jsString(textColor)} },
     grid: { vertLines: { color: ${jsString(gridColor)} }, horzLines: { color: ${jsString(gridColor)} } },
     leftPriceScale: { visible: false },
-    rightPriceScale: { borderColor: ${jsString(theme.border)}, mode: ${scaleMode}, minimumWidth: 80 },
+    // El gráfico de curva de rendimiento oculta la escala derecha por defecto (y muestra la izquierda).
+    rightPriceScale: { visible: true, borderColor: ${jsString(theme.border)}, mode: ${scaleMode}, minimumWidth: 80 },
     timeScale: { borderColor: ${jsString(theme.border)}, rightOffset: 3 },
     yieldCurve: { baseResolution: 1, minimumTimeRange: 10, startTimeRange: 3 },
     handleScroll: true,

@@ -158,7 +158,6 @@ El generador de gráficos nació dentro de `pine-sandbox`, un proyecto privado d
 - El intérprete de Pine es heurístico, no un runtime completo: solo evalúa las funciones `ta.*` documentadas. Lo demás se ignora o produce series vacías.
 - Solo transporte HTTP, sin sesiones, autenticación por usuario ni notificaciones del servidor.
 - Los HTML cargan la librería de gráficos desde unpkg (con integridad SRI): hace falta red al abrirlos.
-- En las curvas de rendimiento el eje de precio no muestra etiquetas en las capturas; está pendiente de revisar.
 - GCS no se probó contra un bucket real. S3 y R2 se probaron con Garage local.
 - Los archivos `themes.json` e `indicators.json` de la raíz son datos de ejemplo y el servidor los modifica al usar el CRUD.
 
