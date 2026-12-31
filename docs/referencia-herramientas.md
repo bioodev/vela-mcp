@@ -71,6 +71,10 @@ Or as CSV/TSV via `ohlcvText`. Delimiter auto-detected. Column aliases accepted:
 }
 ```
 
+The code runs in vela-mcp's own interpreter of a Pine v5 subset, bar by bar (expressions, history `x[n]`, `var`/`:=`, ternaries, `if`/`else` blocks, tuples, `ta.*`, `math.*`, `plot`/`hline`/`fill`/`plotshape`/`bgcolor`/`barcolor`). Grammar, functions and differences with TradingView: [referencia-pine.md](referencia-pine.md).
+
+`inputs` (modes B and C) overrides `input.*()` values by variable name or title: `"inputs": { "length": 21, "Factor": 2.5 }`. Unknown keys and wrong types are rejected.
+
 #### Mode C — saved indicator by name
 
 Use a named indicator from the built-in library or created with `manage_indicators`:
@@ -83,9 +87,9 @@ Use a named indicator from the built-in library or created with `manage_indicato
 }
 ```
 
-Built-in indicators: `rsi`, `macd`, `bollinger`, `ema_cross`, `sma`, `atr`, `roc`, `squeeze`. Use `manage_indicators` with `action: "list"` to see all available names including custom ones.
+Built-in indicators: `rsi`, `macd`, `bollinger`, `ema_cross`, `sma`, `atr`, `roc`, `squeeze`, and the gallery set `supertrend`, `ichimoku`, `macd_color`, `rsi_zonas`, `squeeze_momentum`, `vwap_bandas`, `emas_cruces`, `parabolic_sar`. Use `manage_indicators` with `action: "list"` to see all available names including custom ones.
 
-Supported Pine Script functions: `ta.sma`, `ta.ema`, `ta.rsi`, `ta.macd`, `ta.atr`, `ta.bb`, `ta.stdev`, `ta.linreg`, `ta.tr`, `ta.highest`, `ta.lowest`, `ta.mom`, `ta.roc`, `ta.crossover`, `ta.crossunder`. Compilation is cached by source hash — same script twice costs < 1 ms.
+Supported `ta.*` functions: `sma`, `ema`, `rma`, `wma`, `vwma`, `rsi`, `macd`, `stdev`, `bb`, `kc`, `atr`, `tr`, `highest`, `lowest`, `change`, `mom`, `roc`, `linreg`, `cci`, `stoch`, `dmi`, `supertrend`, `sar`, `vwap`, `crossover`, `crossunder`, `cross`, `valuewhen`, `barssince`, `cum`. Parsing is cached by source hash.
 
 #### Multi-series (no OHLCV)
 
@@ -127,7 +131,7 @@ Series `type`: `"line"` (default), `"area"`, `"histogram"`, `"baseline"`.
 
 | Option | Values | Notes |
 |--------|--------|-------|
-| `theme` | `"dark"` (default), `"light"`, `"nord"`, `"monokai"`, `"solarized"`, `"midnight"`, or any custom name | Use `manage_themes` to create custom themes |
+| `theme` | `"dark"` (default), `"light"`, `"nord"`, `"monokai"`, `"solarized"`, `"midnight"`, `"vela-dark"`, or any custom name | Use `manage_themes` to create custom themes |
 | `backgroundColor` / `textColor` / `gridColor` / `borderColor` | hex string | Override individual theme colors |
 | `upColor` / `downColor` | hex string | Override candle/bar bullish/bearish colors |
 | `showVolume` | `true` (default), `false` | Show/hide volume histogram |
@@ -226,6 +230,7 @@ All six fields are required. Use this theme in `generate_chart` via `options.the
 | `monokai` | `#272822` | `#a6e22e` | `#f92672` |
 | `solarized` | `#002b36` | `#859900` | `#dc322f` |
 | `midnight` | `#0d1117` | `#3fb950` | `#f85149` |
+| `vela-dark` | `#0b0e14` | `#26a69a` | `#ef5350` |
 
 ---
 
@@ -279,7 +284,15 @@ Returns a summary table and a map of `{ description, builtin }` per indicator.
 | `sma` | Simple Moving Average (20) overlay |
 | `atr` | Average True Range (14) with its own SMA |
 | `roc` | Rate of Change (14) in percentage |
-| `squeeze` | Squeeze Momentum (LazyBear) with linear regression |
+| `squeeze` | Squeeze Momentum with linear regression |
+| `supertrend` | Supertrend (10, 3): green/red line by direction, fill towards price, flip arrows |
+| `ichimoku` | Ichimoku Kinko Hyo (9, 26, 52): Tenkan, Kijun, Chikou and cloud displaced 26 bars |
+| `macd_color` | MACD (12, 26, 9) with 4-colour histogram and marked crosses |
+| `rsi_zonas` | RSI (14) with shaded 30–70 band and zone colours |
+| `squeeze_momentum` | Bollinger inside Keltner: 4-colour momentum histogram and squeeze dots |
+| `vwap_bandas` | Daily VWAP with ±1σ/±2σ bands (needs intraday data) |
+| `emas_cruces` | EMAs 9/21/50/200 with golden and death crosses |
+| `parabolic_sar` | Parabolic SAR dots with flip marks |
 
 ---
 ## Troubleshooting
@@ -308,8 +321,9 @@ PORT=3101 pnpm dev
 - Code must start with `//@version=5`.
 - Must include `indicator()` and at least one `plot()`.
 - Use `analyze_pine_code` first to validate the script and see errors before running `generate_chart`.
-- Check supported functions: only the functions listed in Mode B are implemented. Unsupported calls are silently ignored and produce NaN series.
-- Named colors, histogram/area styles and `hline()` are supported. See [Known limitations](#known-limitations) for what isn't.
+- Unknown identifiers or functions are rejected with `Línea N: …` (they are never ignored silently). The whitelist is in [referencia-pine.md](referencia-pine.md).
+- Indentation of `if`/`else` blocks must be consistent (4 spaces recommended).
+- `vwap_bandas` resets every UTC day: on daily bars every bar is a new session, so it needs intraday data.
 
 ### Custom theme or indicator not persisting
 
@@ -325,11 +339,7 @@ Add `priceFormat: { "type": "price", "precision": 0, "minMove": 1 }` to each ser
 
 ## Known limitations
 
-- **Pine Script is a heuristic interpreter**, not a full Pine runtime. Only the functions listed in Mode B are evaluated.
-  - Supported plot styles: `plot.style_histogram` / `style_columns` → histogram, `style_area` → area. Any other style renders as a line.
-  - Colors: hex, `color.<name>`, `color.new(c, transp)` and `color.rgb(r, g, b)`. Transparency is ignored.
-  - Per-bar colors only for simple conditions `var <op> number ? colorA : colorB` (e.g. `val > 0 ? color.lime : color.red`). Other conditional colors use the `else` branch.
-  - `hline()` renders as a dashed price line on the indicator's first series.
+- **Pine Script is a subset**, not the TradingView runtime: no user functions, loops, `switch`, arrays/matrices, `request.*`, strategies or drawings (`line`, `label`, `box`, `table`). See [referencia-pine.md](referencia-pine.md#diferencias-con-pine-real).
 - **GCS is not tested against a real bucket.** It needs `@google-cloud/storage`, which is not installed by default. S3 and R2 are tested against the local Garage.
 - **Stateless transport**: one shared transport instance, so there are no MCP sessions and no server-initiated notifications.
 
@@ -339,9 +349,9 @@ Add `priceFormat: { "type": "price", "precision": 0, "minMove": 1 }` to each ser
 
 ### Adding a new TA function
 
-1. Implement it in `src/pine/compiler.ts` — pure TypeScript, inputs/outputs are `number[]`.
-2. Add its call pattern (regex match + invocation) to `src/pine/runtime.ts`.
-3. Optionally register the function name in `src/pine/analyzer.ts` under `dependencies`.
+1. Implement an incremental class in `src/pine/ta.ts` (one `next(...)` call per bar, own state per call site).
+2. Register it in the `FUNCS` table of `src/pine/interp.ts` with its parameter names (positional order), required count and tuple arity if any.
+3. Add a test in `tests/pine.test.ts` against a reference formula and run `pnpm test`.
 
 ### Adding a new chart type
 

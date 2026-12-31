@@ -24,6 +24,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm build
+      - run: pnpm test
       - name: Smoke test (solo HTML, sin Chrome ni S3)
         env:
           PORT: '3100'

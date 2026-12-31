@@ -11,7 +11,7 @@ vela-mcp convierte datos numéricos en gráficos HTML autocontenidos mediante MC
 
 ## Alcance
 
-Incluye: velas OHLCV (JSON o CSV/TSV), series calculadas, varias series, curvas de rendimiento, cadenas de opciones, indicadores en Pine Script v5 (intérprete propio, subconjunto), temas, capturas opcionales y almacenamiento.
+Incluye: velas OHLCV (JSON o CSV/TSV), series calculadas, varias series, curvas de rendimiento, cadenas de opciones, indicadores en Pine Script v5 (intérprete propio de un subconjunto, barra por barra, con 16 indicadores incluidos), temas, capturas opcionales y almacenamiento.
 
 No incluye: datos de mercado (el cliente los aporta), trading, base de datos, usuarios o sesiones, ni un runtime completo de Pine.
 
@@ -23,7 +23,8 @@ El generador de gráficos se separó del generador de gráficos de un simulador 
 
 - **MCP**: Model Context Protocol, protocolo para que un agente use herramientas externas.
 - **OHLCV**: apertura, máximo, mínimo, cierre y volumen de cada vela.
-- **Pine Script v5**: lenguaje de indicadores de TradingView. Aquí se interpreta un subconjunto.
+- **Pine Script v5**: lenguaje de indicadores de TradingView. Aquí se interpreta un subconjunto (ver `referencia-pine.md`).
+- **Barra por barra**: el script se ejecuta una vez por vela, en orden; `x[1]` es el valor de `x` en la vela anterior.
 - **Modo A, B, C**: series ya calculadas, Pine en línea, o indicador guardado por nombre.
 - **Garage**: almacenamiento compatible con S3 que se levanta con Docker para desarrollo.
 - **Lightweight Charts**: librería de gráficos de TradingView que usa el HTML generado.
