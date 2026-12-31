@@ -1,6 +1,8 @@
 import type { CandlestickData, SeriesInput, ChartConfig, ChartVisuals, PlotConfig, PointData, MultiSeriesItem } from '../types.js';
 import { resolveTheme, type Theme } from '../themes.js';
 import { escapeHtml, jsString, safeColor, safeJson } from '../utils/sanitize.js';
+import type { OverlayPayload } from '../drawings/overlay.js';
+import { DRAWINGS_JS } from './drawings-script.js';
 
 // Versión fijada con Subresource Integrity: si el CDN sirve otro contenido, el navegador lo rechaza.
 export const LIGHTWEIGHT_CHARTS_CDN =
@@ -77,6 +79,7 @@ function renderStandardChart(
   theme: Theme,
   bg: string, textColor: string, gridColor: string,
   visuals?: ChartVisuals,
+  overlay?: OverlayPayload,
 ): string {
   const layout = detectLayout(series, config);
   const candleType = config.candleType ?? 'candlestick';
@@ -337,6 +340,8 @@ function renderStandardChart(
 
   overlaySeries.forEach(function(s) { plotAligned(mainChart, s, legendMain); });
   addMarkers('overlay', priceSeries);
+  ${overlay ? `${DRAWINGS_JS}
+  attachDrawings(priceSeries, ${safeJson(overlay)}, ohlcv);` : ''}
   legendMain.mount();
 
   mainChart.timeScale().fitContent();
@@ -530,6 +535,7 @@ export function renderHtml(
   pointData?: PointData[],
   multiSeries?: MultiSeriesItem[],
   visuals?: ChartVisuals,
+  overlay?: OverlayPayload,
 ): string {
   const theme     = resolveTheme(config.theme, config);
   const bg        = theme.background;
@@ -554,7 +560,7 @@ export function renderHtml(
   } else if (multiSeries && multiSeries.length > 0 && ohlcv.length === 0) {
     chartScript = renderMultiSeriesChart(multiSeries, config, theme, bg, textColor, gridColor);
   } else {
-    chartScript = renderStandardChart(ohlcv, series, config, theme, bg, textColor, gridColor, visuals);
+    chartScript = renderStandardChart(ohlcv, series, config, theme, bg, textColor, gridColor, visuals, overlay);
     if (flexPanel1 > 0) extraPanels += `<div id="panel1-chart" class="chart-panel" style="flex:${flexPanel1}"></div>`;
     if (flexPanel2 > 0) extraPanels += `<div id="panel2-chart" class="chart-panel" style="flex:${flexPanel2}"></div>`;
   }

@@ -7,7 +7,10 @@ import { runPine } from '../pine/interp.js';
 import { toVisuals } from '../pine/visuals.js';
 import { parseOhlcvText } from '../utils/ohlcv-parser.js';
 import { getIndicator } from '../indicators.js';
+import { resolveTheme } from '../themes.js';
 import { isSafeColor } from '../utils/sanitize.js';
+import { DrawingsSchema, TradesSchema } from '../drawings/schema.js';
+import { buildOverlay, OverlayError, type Overlay } from '../drawings/overlay.js';
 
 // Límites de entrada (anti-DoS). Ajustables aquí; ver docs/analisis/2026-12-31-auditoria-seguridad.md
 const MAX_POINTS = 50_000;     // velas o puntos por serie
@@ -76,6 +79,9 @@ const OptionsSchema = z.object({
     'percentage: % change from the first visible bar. ' +
     'indexed100: all series normalized to 100 at the first bar — ideal for comparing relative performance across different scales.',
   ),
+  tradeSummary: z.boolean().optional().describe(
+    'With trades: draw a summary card (trades, won/lost, win rate, total P&L in % and absolute when qty is given, average R). Default: false',
+  ),
 }).optional();
 
 const PointDataSchema = z.object({
@@ -87,7 +93,7 @@ const PointDataSchema = z.object({
   value: z.number().describe('Vertical axis value (yield %, implied vol, price, etc.)'),
 });
 
-const GenerateChartSchema = z.object({
+export const GenerateChartSchema = z.object({
   chartType: z.enum(['standard', 'yield-curve', 'options']).optional().describe(
     'Chart type. standard (default): time-based OHLCV chart. ' +
     'yield-curve: horizontal axis in months duration, for bond/rate curves. ' +
@@ -154,6 +160,8 @@ const GenerateChartSchema = z.object({
     'Subtitle label shown next to the title. Can be anything: "1h", "4h", "1d", ' +
     '"weekly", "monthly", "2024", "Jan–Jun". Purely cosmetic.',
   ),
+  drawings: DrawingsSchema.optional(),
+  trades: TradesSchema.optional(),
   options: OptionsSchema,
 }).refine(
   d => {
@@ -186,6 +194,9 @@ export function registerGenerateChart(server: McpServer): void {
         '(D) multiSeries: compare independent {time,value} series without OHLCV. ' +
         '(E) chartType:"yield-curve" + pointData: bond/rate curve, time = months duration. ' +
         '(F) chartType:"options" + pointData: options chain, time = strike price. ' +
+        'Drawings (standard charts): drawings = [{type:"hline"|"trendline"|"rect"|"zone"|"fib"|"label"|"note"|"marker", ...}] with time/price coordinates; ' +
+        'trades = [{side, entry:{time,price}, exit?, stopLoss?, takeProfit?, qty?}] draws entry/exit arrows, a position box with TP/SL zones and R:R, and P&L; ' +
+        'options.tradeSummary:true adds a summary card. The response includes per-trade stats and tradeSummary. ' +
         'Themes: dark (default), light, nord, monokai, solarized, midnight, vela-dark, or any custom name from manage_themes. ' +
         'Layout auto: all panel series from one indicator share a single panel. Use layout:"triple" to split across two panels.',
       inputSchema: GenerateChartSchema,
@@ -252,11 +263,34 @@ export function registerGenerateChart(server: McpServer): void {
       } else {
         resultPlots = series.map(s => s.name);
       }
+      // Dibujos y operaciones: solo gráficos estándar con velas.
+      let overlay: Overlay | undefined;
+      if (parsed.drawings?.length || parsed.trades?.length) {
+        const isNonStandard = parsed.chartType === 'yield-curve' || parsed.chartType === 'options';
+        try {
+          if (isNonStandard) throw new OverlayError('drawings and trades are only supported on standard (OHLCV) charts.');
+          const theme = resolveTheme(config.theme, config);
+          overlay = buildOverlay(ohlcv, parsed.drawings ?? [], parsed.trades ?? [], {
+            up: theme.up,
+            down: theme.down,
+            tradeSummary: parsed.options?.tradeSummary,
+          });
+        } catch (err) {
+          if (!(err instanceof OverlayError)) throw err;
+          return { content: [{ type: 'text' as const, text: JSON.stringify({ error: err.message }) }], isError: true };
+        }
+        visuals = {
+          ...(visuals ?? {}),
+          futureBars: Math.max(visuals?.futureBars ?? 0, overlay.futureBars),
+          markers: [...(visuals?.markers ?? []), ...(overlay.markers.length ? [{ pane: 'overlay' as const, items: overlay.markers }] : [])],
+        };
+      }
+
       const plots: PlotConfig[] = series.map(s => ({ name: s.name, type: (s.type ?? 'line') as PlotConfig['type'], color: s.color ?? '#2196f3', position: s.position ?? 'panel' }));
 
-      const html = renderHtml(ohlcv, series, config, plots, pointData, multiSeries, visuals);
+      const html = renderHtml(ohlcv, series, config, plots, pointData, multiSeries, visuals, overlay?.payload);
 
-      const result: ChartResult & { parseInfo?: string } = {
+      const result: ChartResult & { parseInfo?: string; trades?: Overlay['stats']; tradeSummary?: Overlay['summary'] } = {
         chartId,
         html,
         indicatorName,
@@ -264,6 +298,7 @@ export function registerGenerateChart(server: McpServer): void {
         signals,
         renderTime: Date.now() - start,
         ...(parseInfo ? { parseInfo } : {}),
+        ...(overlay && overlay.stats.length ? { trades: overlay.stats, tradeSummary: overlay.summary ?? undefined } : {}),
       };
 
       // Optional: screenshot + storage (injected at runtime if enabled)
