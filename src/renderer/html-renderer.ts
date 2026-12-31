@@ -382,7 +382,8 @@ function renderYieldCurveChart(
   });
 
   window.__charts.push(yieldChart);
-  var mainLine = yieldChart.addSeries(LightweightCharts.LineSeries, { color: '#2196f3', lineWidth: 2 });
+  // Puntos exactamente sobre cada plazo (pointMarkers); los marcadores solo llevan el texto, encima.
+  var mainLine = yieldChart.addSeries(LightweightCharts.LineSeries, { color: '#2196f3', lineWidth: 2, pointMarkersVisible: true, pointMarkersRadius: 3.5 });
   mainLine.setData(points);
 
   extraSeries.forEach(function(s) {
@@ -401,8 +402,8 @@ function renderYieldCurveChart(
   fitYield();
   window.__afterFit = fitYield;
 
-  // Marcadores con la etiqueta de cada plazo (1M, 6M, 2Y…). Los plazos cortos quedan muy juntos:
-  // solo se rotulan los que distan al menos 26 px del anterior rotulado; todos llevan punto.
+  // Etiqueta de cada plazo (1M, 6M, 2Y…) como marcador de tamaño 0 (solo texto). Los plazos cortos quedan
+  // muy juntos: solo se rotulan los que distan al menos 26 px del anterior rotulado.
   function tenorLabel(m) {
     if (m < 12 || m % 12 !== 0) return m + 'M';
     return (m / 12) + 'Y';
@@ -414,7 +415,10 @@ function renderYieldCurveChart(
       var x = yieldChart.timeScale().logicalToCoordinate(p.time);
       var show = x !== null && x - lastX >= 26;
       if (show) lastX = x;
-      return { time: p.time, position: 'aboveBar', shape: 'circle', color: '#2196f3', size: 1, text: show ? tenorLabel(p.time) : '' };
+      // Texto unos px por encima del punto (posición por precio, recalculada al cambiar la escala).
+      var y = mainLine.priceToCoordinate(p.value);
+      var price = y === null ? p.value : mainLine.coordinateToPrice(y - 18);
+      return { time: p.time, position: 'atPriceTop', price: price === null ? p.value : price, shape: 'circle', color: '#2196f3', size: 0, text: show ? tenorLabel(p.time) : '' };
     }));
   }
   refreshTenorMarkers();
