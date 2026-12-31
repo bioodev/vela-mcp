@@ -167,7 +167,8 @@
 
   // autoSize puede medir el contenedor después de crear el gráfico: reajustar al ancho final
   requestAnimationFrame(function() {
-    window.__charts.forEach(function(c) { c.timeScale().fitContent(); });
+    if (window.__afterFit) window.__afterFit();
+    else window.__charts.forEach(function(c) { c.timeScale().fitContent(); });
   });
 
   // Export button

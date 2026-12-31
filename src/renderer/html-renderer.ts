@@ -180,7 +180,7 @@ function renderYieldCurveChart(
     grid: { vertLines: { color: ${jsString(gridColor)} }, horzLines: { color: ${jsString(gridColor)} } },
     leftPriceScale: { visible: false },
     // El gráfico de curva de rendimiento oculta la escala derecha por defecto (y muestra la izquierda).
-    rightPriceScale: { visible: true, borderColor: ${jsString(theme.border)}, mode: ${scaleMode}, minimumWidth: 80 },
+    rightPriceScale: { visible: true, borderColor: ${jsString(theme.border)}, mode: ${scaleMode}, minimumWidth: 80, scaleMargins: { top: 0.12, bottom: 0.12 } },
     timeScale: { borderColor: ${jsString(theme.border)}, rightOffset: 3 },
     yieldCurve: { baseResolution: 1, minimumTimeRange: 10, startTimeRange: 3 },
     handleScroll: true,
@@ -196,9 +196,36 @@ function renderYieldCurveChart(
     ser.setData(s.data);
   });
 
-  yieldChart.timeScale().fitContent();
-  var yvr = yieldChart.timeScale().getVisibleLogicalRange();
-  if (yvr) yieldChart.timeScale().setVisibleLogicalRange({ from: yvr.from + 0.5, to: yvr.to - 0.5 });
+  // Márgenes horizontales: el primer plazo no debe tocar el borde (la escala es lineal en meses).
+  function fitYield() {
+    var first = yieldChart.timeScale().timeToIndex(points[0].time, true);
+    var last = yieldChart.timeScale().timeToIndex(points[points.length - 1].time, true);
+    if (first === null || last === null) { yieldChart.timeScale().fitContent(); return; }
+    var ypad = Math.max(1, (last - first) * 0.05);
+    yieldChart.timeScale().setVisibleLogicalRange({ from: first - ypad, to: last + ypad });
+  }
+  fitYield();
+  window.__afterFit = fitYield;
+
+  // Marcadores con la etiqueta de cada plazo (1M, 6M, 2Y…). Los plazos cortos quedan muy juntos:
+  // solo se rotulan los que distan al menos 26 px del anterior rotulado; todos llevan punto.
+  function tenorLabel(m) {
+    if (m < 12 || m % 12 !== 0) return m + 'M';
+    return (m / 12) + 'Y';
+  }
+  var tenorMarkers = LightweightCharts.createSeriesMarkers(mainLine, []);
+  function refreshTenorMarkers() {
+    var lastX = -1e9;
+    tenorMarkers.setMarkers(points.map(function(p) {
+      var x = yieldChart.timeScale().logicalToCoordinate(p.time);
+      var show = x !== null && x - lastX >= 26;
+      if (show) lastX = x;
+      return { time: p.time, position: 'aboveBar', shape: 'circle', color: '#2196f3', size: 1, text: show ? tenorLabel(p.time) : '' };
+    }));
+  }
+  refreshTenorMarkers();
+  yieldChart.timeScale().subscribeVisibleLogicalRangeChange(refreshTenorMarkers);
+  yieldChart.timeScale().subscribeSizeChange(refreshTenorMarkers);
   `;
 }
 
@@ -407,7 +434,8 @@ export function renderHtml(
 
   // autoSize puede medir el contenedor después de crear el gráfico: reajustar al ancho final
   requestAnimationFrame(function() {
-    window.__charts.forEach(function(c) { c.timeScale().fitContent(); });
+    if (window.__afterFit) window.__afterFit();
+    else window.__charts.forEach(function(c) { c.timeScale().fitContent(); });
   });
 
   // Export button
