@@ -18,19 +18,18 @@
     "audit:osv": "osv-scanner scan source -r ."
   },
   "dependencies": {
-    "@cfworker/json-schema": "^4.1.1",
-    "@hono/node-server": "^2.0.4",
+    "@cfworker/json-schema": "^4.2.0",
+    "@hono/node-server": "^2.2.0",
     "@modelcontextprotocol/hono": "2.0.0-alpha.2",
     "@modelcontextprotocol/server": "2.0.0-alpha.2",
-    "files-sdk": "^2.6.0",
-    "hono": "^4.12.23",
-    "pinets": "^0.9.16",
-    "puppeteer": "^25.1.0",
-    "zod": "^4.4.3"
+    "files-sdk": "^2.6.2",
+    "hono": "^4.13.28",
+    "puppeteer": "^25.19.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^25.9.1",
-    "tsx": "^4.22.3",
+    "@types/node": "^25.9.13",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3"
   },
   "license": "MIT",
