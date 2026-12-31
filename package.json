@@ -1,7 +1,7 @@
 {
-  "name": "chart-mcp-server",
+  "name": "vela-mcp",
   "version": "1.0.0",
-  "description": "MCP server for generating financial charts with TradingView Lightweight Charts",
+  "description": "Servidor MCP que genera gráficos HTML autocontenidos con TradingView Lightweight Charts v5 desde cualquier serie numérica.",
   "type": "module",
   "engines": {
     "node": ">=22.9"
@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "smoke": "node --env-file-if-exists=.env scripts/smoke-test.mjs",
     "storage:up": "docker compose up -d && ./scripts/garage-init.sh",
-    "storage:down": "docker compose down"
+    "storage:down": "docker compose down",
+    "audit:osv": "osv-scanner scan source -r ."
   },
   "dependencies": {
     "@cfworker/json-schema": "^4.1.1",
@@ -31,5 +32,25 @@
     "@types/node": "^25.9.1",
     "tsx": "^4.22.3",
     "typescript": "^6.0.3"
-  }
+  },
+  "license": "MIT",
+  "author": "Enrique Fernández Mora",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bioodev/vela-mcp.git"
+  },
+  "homepage": "https://github.com/bioodev/vela-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/bioodev/vela-mcp/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "charts",
+    "tradingview",
+    "lightweight-charts",
+    "pine-script",
+    "typescript"
+  ],
+  "private": true
 }

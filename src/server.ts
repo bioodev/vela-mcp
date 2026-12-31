@@ -11,7 +11,7 @@ import { registerManageIndicators } from './tools/manage-indicators.js';
 const PORT = parseInt(process.env.PORT ?? '3100', 10);
 
 const server = new McpServer({
-  name: 'chart-mcp-server',
+  name: 'vela-mcp',
   version: '1.0.0',
 });
 
@@ -32,14 +32,14 @@ server.registerPrompt(
         role: 'user' as const,
         content: {
           type: 'text' as const,
-          text: `How do I use the chart-mcp-server to generate a financial chart?`,
+          text: `How do I use the vela-mcp to generate a financial chart?`,
         },
       },
       {
         role: 'assistant' as const,
         content: {
           type: 'text' as const,
-          text: `# chart-mcp-server — Usage Guide
+          text: `# vela-mcp — Usage Guide
 
 ## Tools
 
@@ -373,6 +373,6 @@ app.get('/health', c =>
 );
 
 serve({ fetch: app.fetch, port: PORT }, () => {
-  console.log(`chart-mcp-server running on http://localhost:${PORT}`);
+  console.log(`vela-mcp running on http://localhost:${PORT}`);
   console.log(`MCP endpoint: http://localhost:${PORT}/mcp`);
 });

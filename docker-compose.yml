@@ -3,7 +3,7 @@
 services:
   garage:
     image: dxflrs/garage:v2.1.0
-    container_name: chart-mcp-garage
+    container_name: vela-mcp-garage
     restart: unless-stopped
     ports:
       - "3900:3900" # API S3

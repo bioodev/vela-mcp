@@ -24,7 +24,7 @@ if garage layout show | grep -q "No nodes currently have a role"; then
 fi
 
 garage bucket info "$BUCKET" >/dev/null || { garage bucket create "$BUCKET" >/dev/null; echo "✔ Bucket '$BUCKET' creado"; }
-garage key info "$KEY_ID" >/dev/null || { garage key import --yes -n chart-mcp "$KEY_ID" "$KEY_SECRET" >/dev/null; echo "✔ Key importada"; }
+garage key info "$KEY_ID" >/dev/null || { garage key import --yes -n vela-mcp "$KEY_ID" "$KEY_SECRET" >/dev/null; echo "✔ Key importada"; }
 garage bucket allow --read --write "$BUCKET" --key "$KEY_ID" >/dev/null
 
 cat <<ENV

@@ -1,0 +1,48 @@
+name: OSV-Scanner
+
+# Escaneo de dependencias contra OSV.dev con el workflow reutilizable oficial.
+# - push/semanal: reporta sin fallar (los avisos conocidos están documentados en
+#   docs/analisis/2026-12-31-osv-scanner.md y requieren actualizaciones mayores).
+# - PR: falla solo si el cambio introduce vulnerabilidades nuevas.
+# - SARIF a Security > Code scanning solo si el repositorio es público (en privados exige
+#   GitHub Advanced Security).
+# Local: ver AGENTS.md (requiere el binario osv-scanner).
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '30 6 * * 1' # lunes 06:30 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan-scheduled:
+    if: ${{ github.event_name != 'pull_request' }}
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.8.1
+    with:
+      fail-on-vuln: false
+      upload-sarif: ${{ !github.event.repository.private }}
+      scan-args: |-
+        -r
+        ./
+
+  scan-pr:
+    if: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@v2.8.1
+    with:
+      upload-sarif: ${{ !github.event.repository.private }}
+      scan-args: |-
+        -r
+        ./
