@@ -9,7 +9,13 @@
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { background: #ffffff; color: #131722; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; overflow: hidden; }
   #wrapper { display: flex; flex-direction: column; width: 100vw; width: 100dvw; height: 100vh; height: 100dvh; }
-  .chart-panel { width: 100%; min-height: 0; }
+  .chart-panel { width: 100%; min-height: 0; position: relative; }
+  .chart-panel + .chart-panel { border-top: 1px solid #e0e3eb; }
+  .legend { position: absolute; top: 6px; left: 10px; right: 110px; z-index: 3; pointer-events: none; font-size: 12px; line-height: 1.6; padding: 2px 6px; display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; text-shadow: 0 0 3px #ffffff, 0 0 6px #ffffff; }
+  .legend-title { font-weight: 600; opacity: 0.95; }
+  .legend-row { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .legend .sw { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+  .legend .val { opacity: 0.75; font-variant-numeric: tabular-nums; }
   #header { height: 36px; padding: 0 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #e0e3eb; flex-shrink: 0; }
   #header .symbol { font-size: 15px; font-weight: 600; }
   #header .tf { font-size: 13px; opacity: 0.6; }
@@ -49,8 +55,8 @@
       case 'area':
         ser = chart.addSeries(LightweightCharts.AreaSeries, {
           lineColor: color,
-          topColor: color + '66',
-          bottomColor: color + '00',
+          topColor: fade(color, 0.4),
+          bottomColor: fade(color, 0),
           lineWidth: 2,
           title: title,
         });
@@ -65,8 +71,8 @@
         ser = chart.addSeries(LightweightCharts.BaselineSeries, {
           baseValue: { type: 'price', price: baseValue },
           topLineColor: color,
-          topFillColor1: color + '47',
-          topFillColor2: color + '0d',
+          topFillColor1: fade(color, 0.28),
+          topFillColor2: fade(color, 0.05),
           bottomLineColor: '#ef5350',
           bottomFillColor1: 'rgba(239,83,80,0.05)',
           bottomFillColor2: 'rgba(239,83,80,0.28)',
@@ -82,6 +88,16 @@
     }
     if (pf) ser.applyOptions({ priceFormat: pf });
     return ser;
+  }
+
+  // Color con opacidad multiplicada por k (acepta #rgb, #rrggbb, #rrggbbaa y rgb()/rgba()).
+  function fade(c, k) {
+    var r, g, b, a = 1, m;
+    if ((m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(c))) { var n = parseInt(m[1], 16); r = n >> 16; g = (n >> 8) & 255; b = n & 255; if (m[2]) a = parseInt(m[2], 16) / 255; }
+    else if ((m = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(c))) { r = parseInt(m[1] + m[1], 16); g = parseInt(m[2] + m[2], 16); b = parseInt(m[3] + m[3], 16); }
+    else if ((m = /^rgba?(s*(d+)s*,s*(d+)s*,s*(d+)s*(?:,s*([d.]+)s*)?)$/.exec(c))) { r = +m[1]; g = +m[2]; b = +m[3]; if (m[4] != null) a = +m[4]; }
+    else return c;
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + (+(a * k).toFixed(3)) + ')';
   }
 
   window.__charts = [];
@@ -103,7 +119,8 @@
   });
 
   window.__charts.push(yieldChart);
-  var mainLine = yieldChart.addSeries(LightweightCharts.LineSeries, { color: '#2196f3', lineWidth: 2 });
+  // Puntos exactamente sobre cada plazo (pointMarkers); los marcadores solo llevan el texto, encima.
+  var mainLine = yieldChart.addSeries(LightweightCharts.LineSeries, { color: '#2196f3', lineWidth: 2, pointMarkersVisible: true, pointMarkersRadius: 3.5 });
   mainLine.setData(points);
 
   extraSeries.forEach(function(s) {
@@ -122,8 +139,8 @@
   fitYield();
   window.__afterFit = fitYield;
 
-  // Marcadores con la etiqueta de cada plazo (1M, 6M, 2Y…). Los plazos cortos quedan muy juntos:
-  // solo se rotulan los que distan al menos 26 px del anterior rotulado; todos llevan punto.
+  // Etiqueta de cada plazo (1M, 6M, 2Y…) como marcador de tamaño 0 (solo texto). Los plazos cortos quedan
+  // muy juntos: solo se rotulan los que distan al menos 26 px del anterior rotulado.
   function tenorLabel(m) {
     if (m < 12 || m % 12 !== 0) return m + 'M';
     return (m / 12) + 'Y';
@@ -135,7 +152,10 @@
       var x = yieldChart.timeScale().logicalToCoordinate(p.time);
       var show = x !== null && x - lastX >= 26;
       if (show) lastX = x;
-      return { time: p.time, position: 'aboveBar', shape: 'circle', color: '#2196f3', size: 1, text: show ? tenorLabel(p.time) : '' };
+      // Texto unos px por encima del punto (posición por precio, recalculada al cambiar la escala).
+      var y = mainLine.priceToCoordinate(p.value);
+      var price = y === null ? p.value : mainLine.coordinateToPrice(y - 18);
+      return { time: p.time, position: 'atPriceTop', price: price === null ? p.value : price, shape: 'circle', color: '#2196f3', size: 0, text: show ? tenorLabel(p.time) : '' };
     }));
   }
   refreshTenorMarkers();
