@@ -15,6 +15,7 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "smoke": "node --env-file-if-exists=.env scripts/smoke-test.mjs",
     "examples": "node --env-file-if-exists=.env scripts/build-examples.mjs",
+    "gallery": "node --env-file-if-exists=.env scripts/build-gallery.mjs",
     "storage:up": "docker compose up -d && ./scripts/garage-init.sh",
     "storage:down": "docker compose down",
     "audit:osv": "osv-scanner scan source -r ."

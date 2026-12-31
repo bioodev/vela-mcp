@@ -6,11 +6,15 @@ import puppeteer from 'puppeteer';
 
 export async function capture(browser, htmlPath, pngPath, width = 1280, height = 720) {
   const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   try {
     await page.setViewport({ width, height });
     await page.setContent(await readFile(htmlPath, 'utf8'), { waitUntil: 'networkidle0', timeout: 30000 });
     await page.waitForFunction(() => typeof globalThis.LightweightCharts !== 'undefined', { timeout: 30000 });
     await new Promise(r => setTimeout(r, 900));
+    if (errors.length) throw new Error(`${htmlPath}: errores en el navegador: ${errors.join(' | ')}`);
     await writeFile(pngPath, await page.screenshot({ type: 'png' }));
   } finally {
     await page.close();

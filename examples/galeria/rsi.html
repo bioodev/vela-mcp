@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RSI (14) · zonas de sobrecompra y sobreventa — diario · datos sintéticos</title>
+<script src="https://unpkg.com/lightweight-charts@5.2.0/dist/lightweight-charts.standalone.production.js" integrity="sha384-q1KYLSKHgBnW5tWYGGR8+6YV4/iPy31dILoF2I1OD7XiVUvHEp/TaxIQVmB0j3R2" crossorigin="anonymous"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0b0e14; color: #c9cfda; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; overflow: hidden; }
+  #wrapper { display: flex; flex-direction: column; width: 100vw; width: 100dvw; height: 100vh; height: 100dvh; }
+  .chart-panel { width: 100%; min-height: 0; position: relative; }
+  .chart-panel + .chart-panel { border-top: 1px solid #232a37; }
+  .legend { position: absolute; top: 6px; left: 10px; right: 110px; z-index: 3; pointer-events: none; font-size: 12px; line-height: 1.6; padding: 2px 6px; display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; text-shadow: 0 0 3px #0b0e14, 0 0 6px #0b0e14; }
+  .legend-title { font-weight: 600; opacity: 0.95; }
+  .legend-row { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .legend .sw { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+  .legend .val { opacity: 0.75; font-variant-numeric: tabular-nums; }
+  #header { height: 36px; padding: 0 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #232a37; flex-shrink: 0; }
+  #header .symbol { font-size: 15px; font-weight: 600; }
+  #header .tf { font-size: 13px; opacity: 0.6; }
+  #header .type-badge { font-size: 11px; background: rgba(33,150,243,0.15); color: #2196f3; border-radius: 4px; padding: 2px 6px; }
+  #header .spacer { flex: 1; }
+  #btn-export { display: flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid #232a37; border-radius: 4px; background: transparent; color: #c9cfda; font-size: 12px; cursor: pointer; opacity: 0.7; transition: opacity 0.15s; }
+  #btn-export:hover { opacity: 1; }
+  #btn-export svg { width: 13px; height: 13px; }
+</style>
+</head>
+<body>
+<div id="wrapper">
+  <div id="header">
+    <span class="symbol">RSI (14) · zonas de sobrecompra y sobreventa</span>
+    <span class="tf">diario · datos sintéticos</span>
+    
+    <span class="spacer"></span>
+    <button id="btn-export" title="Export as PNG">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M8 2v8M5 7l3 3 3-3M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/>
+      </svg>
+      PNG
+    </button>
+  </div>
+  <div id="main-chart" class="chart-panel" style="flex:65"></div>
+  <div id="panel1-chart" class="chart-panel" style="flex:35"></div>
+</div>
+<script>
+(function() {
+  // Helper: create a series with type-correct options and optional priceFormat
+  function addTypedSeries(chart, type, color, title, data, priceFormat) {
+    var values = data.filter(function(d) { return d.value != null; });
+    var baseValue = values.length > 0 ? values[Math.floor(values.length / 2)].value : 0;
+    var pf = priceFormat || null;
+    var ser;
+    switch (type) {
+      case 'area':
+        ser = chart.addSeries(LightweightCharts.AreaSeries, {
+          lineColor: color,
+          topColor: fade(color, 0.4),
+          bottomColor: fade(color, 0),
+          lineWidth: 2,
+          title: title,
+        });
+        break;
+      case 'histogram':
+        ser = chart.addSeries(LightweightCharts.HistogramSeries, {
+          color: color,
+          title: title,
+        });
+        break;
+      case 'baseline':
+        ser = chart.addSeries(LightweightCharts.BaselineSeries, {
+          baseValue: { type: 'price', price: baseValue },
+          topLineColor: color,
+          topFillColor1: fade(color, 0.28),
+          topFillColor2: fade(color, 0.05),
+          bottomLineColor: '#ef5350',
+          bottomFillColor1: 'rgba(239,83,80,0.05)',
+          bottomFillColor2: 'rgba(239,83,80,0.28)',
+          title: title,
+        });
+        break;
+      default:
+        ser = chart.addSeries(LightweightCharts.LineSeries, {
+          color: color,
+          lineWidth: 2,
+          title: title,
+        });
+    }
+    if (pf) ser.applyOptions({ priceFormat: pf });
+    return ser;
+  }
+
+  // Color con opacidad multiplicada por k (acepta #rgb, #rrggbb, #rrggbbaa y rgb()/rgba()).
+  function fade(c, k) {
+    var r, g, b, a = 1, m;
+    if ((m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(c))) { var n = parseInt(m[1], 16); r = n >> 16; g = (n >> 8) & 255; b = n & 255; if (m[2]) a = parseInt(m[2], 16) / 255; }
+    else if ((m = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(c))) { r = parseInt(m[1] + m[1], 16); g = parseInt(m[2] + m[2], 16); b = parseInt(m[3] + m[3], 16); }
+    else if ((m = /^rgba?(s*(d+)s*,s*(d+)s*,s*(d+)s*(?:,s*([d.]+)s*)?)$/.exec(c))) { r = +m[1]; g = +m[2]; b = +m[3]; if (m[4] != null) a = +m[4]; }
+    else return c;
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + (+(a * k).toFixed(3)) + ')';
+  }
+
+  window.__charts = [];
+  
+  var ohlcv = [{"time":1704067200,"open":199.26,"high":200.25,"low":196.97,"close":197.66,"volume":614556},{"time":1704153600,"open":197.02,"high":199.17,"low":196.78,"close":198.74,"volume":943918},{"time":1704240000,"open":197.49,"high":199.72,"low":193.72,"close":197.06,"volume":666761},{"time":1704326400,"open":198.5,"high":205.49,"low":198.41,"close":203.88,"volume":895944},{"time":1704412800,"open":204.27,"high":204.94,"low":201.36,"close":201.53,"volume":1101246},{"time":1704499200,"open":201.73,"high":208.6,"low":198.72,"close":202.08,"volume":583284},{"time":1704585600,"open":201.63,"high":205.69,"low":198.7,"close":204.78,"volume":1150719},{"time":1704672000,"open":204.73,"high":205.21,"low":202.91,"close":203.31,"volume":701683},{"time":1704758400,"open":203.66,"high":203.96,"low":201.76,"close":202.63,"volume":737794},{"time":1704844800,"open":202.46,"high":203.77,"low":197.67,"close":201.69,"volume":671399},{"time":1704931200,"open":201.44,"high":207.55,"low":199.45,"close":204.91,"volume":976054},{"time":1705017600,"open":204.72,"high":209.32,"low":202.29,"close":203.81,"volume":920062},{"time":1705104000,"open":204.08,"high":206.88,"low":203.26,"close":203.35,"volume":587203},{"time":1705190400,"open":203.42,"high":204.69,"low":199.11,"close":199.7,"volume":760605},{"time":1705276800,"open":199.58,"high":200.32,"low":197.25,"close":198.41,"volume":852299},{"time":1705363200,"open":198.59,"high":205.25,"low":197.78,"close":204.52,"volume":916704},{"time":1705449600,"open":204.82,"high":209.44,"low":199.39,"close":204.39,"volume":806020},{"time":1705536000,"open":203.57,"high":204.45,"low":199.23,"close":199.59,"volume":1056692},{"time":1705622400,"open":198.24,"high":199.31,"low":190.76,"close":192.41,"volume":889747},{"time":1705708800,"open":193.23,"high":194.24,"low":191.72,"close":194.22,"volume":750956},{"time":1705795200,"open":195.34,"high":195.69,"low":194.17,"close":195.57,"volume":807087},{"time":1705881600,"open":194.98,"high":197.34,"low":193.94,"close":194.51,"volume":688452},{"time":1705968000,"open":194.33,"high":194.89,"low":193.19,"close":193.92,"volume":926659},{"time":1706054400,"open":194.64,"high":199.28,"low":192.95,"close":196.64,"volume":745417},{"time":1706140800,"open":197.03,"high":198.68,"low":196.04,"close":196.81,"volume":630150},{"time":1706227200,"open":197.82,"high":198.3,"low":194.32,"close":196.99,"volume":616887},{"time":1706313600,"open":197.88,"high":199.17,"low":194.17,"close":195.25,"volume":652651},{"time":1706400000,"open":194.36,"high":194.54,"low":193.52,"close":194.22,"volume":871499},{"time":1706486400,"open":192.78,"high":202.36,"low":190.89,"close":200.93,"volume":1443061},{"time":1706572800,"open":200.66,"high":206.02,"low":200.56,"close":205.62,"volume":1044182},{"time":1706659200,"open":205.47,"high":207.11,"low":201.97,"close":204.82,"volume":558235},{"time":1706745600,"open":205.27,"high":215.84,"low":203.71,"close":215.02,"volume":1052811},{"time":1706832000,"open":212.15,"high":215.74,"low":206.82,"close":207.26,"volume":1301447},{"time":1706918400,"open":209.12,"high":210.74,"low":207.52,"close":209.33,"volume":914310},{"time":1707004800,"open":209.13,"high":209.14,"low":203.58,"close":205.09,"volume":945222},{"time":1707091200,"open":203.73,"high":211.77,"low":201.63,"close":209.97,"volume":1303266},{"time":1707177600,"open":209.18,"high":210.68,"low":204.4,"close":205.26,"volume":1241378},{"time":1707264000,"open":204.68,"high":206.3,"low":199.77,"close":200.04,"volume":741368},{"time":1707350400,"open":200.63,"high":202.36,"low":200.58,"close":201.58,"volume":617403},{"time":1707436800,"open":201.45,"high":201.86,"low":201.16,"close":201.45,"volume":844490},{"time":1707523200,"open":201.26,"high":202.61,"low":196.77,"close":197.53,"volume":720629},{"time":1707609600,"open":198.2,"high":198.88,"low":197.26,"close":198.6,"volume":910194},{"time":1707696000,"open":197.64,"high":203.1,"low":197.37,"close":202.22,"volume":1317350},{"time":1707782400,"open":200.15,"high":202.1,"low":196.59,"close":201.75,"volume":1065287},{"time":1707868800,"open":202.56,"high":208.16,"low":202.15,"close":207.02,"volume":996531},{"time":1707955200,"open":207.34,"high":213.23,"low":206.66,"close":210.59,"volume":1027671},{"time":1708041600,"open":211.57,"high":211.85,"low":207.38,"close":208.02,"volume":1156004},{"time":1708128000,"open":207.05,"high":212.19,"low":206.23,"close":211.96,"volume":1215660},{"time":1708214400,"open":211.5,"high":216.43,"low":210.3,"close":215.6,"volume":946399},{"time":1708300800,"open":215.93,"high":216.19,"low":212.3,"close":216.13,"volume":715677},{"time":1708387200,"open":214.92,"high":218.6,"low":213.55,"close":217.37,"volume":699248},{"time":1708473600,"open":218.47,"high":220.76,"low":217.71,"close":219.62,"volume":690685},{"time":1708560000,"open":219.45,"high":226.3,"low":219.18,"close":225.16,"volume":964040},{"time":1708646400,"open":225.24,"high":230.73,"low":222.1,"close":229.01,"volume":1001325},{"time":1708732800,"open":229.83,"high":232.09,"low":227.98,"close":228.26,"volume":925585},{"time":1708819200,"open":229.69,"high":230.08,"low":224.15,"close":224.71,"volume":1274244},{"time":1708905600,"open":224.62,"high":225.33,"low":221.13,"close":221.19,"volume":760436},{"time":1708992000,"open":221.68,"high":223.95,"low":220.35,"close":221.64,"volume":651788},{"time":1709078400,"open":220.28,"high":228.78,"low":220.03,"close":225.62,"volume":1416736},{"time":1709164800,"open":223.67,"high":225.6,"low":223.63,"close":225.4,"volume":671742},{"time":1709251200,"open":225.09,"high":227.54,"low":223.86,"close":223.95,"volume":769780},{"time":1709337600,"open":225.03,"high":227.2,"low":215.48,"close":217.87,"volume":1474298},{"time":1709424000,"open":218.86,"high":219.33,"low":205.45,"close":211.26,"volume":1135765},{"time":1709510400,"open":211.21,"high":211.53,"low":203.91,"close":204.5,"volume":1321040},{"time":1709596800,"open":204.97,"high":206.5,"low":201.04,"close":201.34,"volume":874400},{"time":1709683200,"open":201.65,"high":202.78,"low":198.48,"close":199.16,"volume":720660},{"time":1709769600,"open":198.94,"high":201.46,"low":190.05,"close":192.04,"volume":1391979},{"time":1709856000,"open":192.63,"high":192.65,"low":188.34,"close":190.47,"volume":923018},{"time":1709942400,"open":189.99,"high":193.81,"low":189.43,"close":190.18,"volume":687411},{"time":1710028800,"open":190.2,"high":194.14,"low":182.67,"close":182.73,"volume":1652785},{"time":1710115200,"open":182.4,"high":184.51,"low":180.58,"close":181.9,"volume":908759},{"time":1710201600,"open":183.35,"high":185.04,"low":175.48,"close":176.42,"volume":1474031},{"time":1710288000,"open":176.09,"high":176.8,"low":172.22,"close":175.41,"volume":1112273},{"time":1710374400,"open":173.99,"high":174.88,"low":171.05,"close":171.75,"volume":955991},{"time":1710460800,"open":171.37,"high":173.77,"low":167.49,"close":167.68,"volume":1359054},{"time":1710547200,"open":168.57,"high":169.63,"low":164.61,"close":166.71,"volume":822050},{"time":1710633600,"open":165.45,"high":167.68,"low":163.94,"close":167.37,"volume":967248},{"time":1710720000,"open":167.84,"high":169.26,"low":165.3,"close":167.59,"volume":1073695},{"time":1710806400,"open":166.53,"high":167.16,"low":166.03,"close":166.25,"volume":969031},{"time":1710892800,"open":166.98,"high":167.37,"low":162.8,"close":163.4,"volume":851600},{"time":1710979200,"open":162.8,"high":164.37,"low":159.95,"close":161.54,"volume":685121},{"time":1711065600,"open":162.81,"high":165.35,"low":160.57,"close":164.46,"volume":810859},{"time":1711152000,"open":164.2,"high":164.73,"low":160.7,"close":162.44,"volume":1153397},{"time":1711238400,"open":162.69,"high":162.71,"low":158.87,"close":159.88,"volume":707762},{"time":1711324800,"open":159.96,"high":166.9,"low":159.03,"close":163.44,"volume":1122894},{"time":1711411200,"open":163.85,"high":167.41,"low":162.7,"close":166.52,"volume":996658},{"time":1711497600,"open":166.55,"high":167.06,"low":162.9,"close":163.26,"volume":935532},{"time":1711584000,"open":163.85,"high":164.85,"low":160.9,"close":164.58,"volume":770570},{"time":1711670400,"open":164.85,"high":166.94,"low":161.73,"close":163.22,"volume":702075},{"time":1711756800,"open":163.18,"high":163.84,"low":160.55,"close":162.15,"volume":709569},{"time":1711843200,"open":163.25,"high":163.53,"low":162.11,"close":162.12,"volume":743473},{"time":1711929600,"open":160.99,"high":161.25,"low":157.54,"close":159.54,"volume":733357},{"time":1712016000,"open":160.08,"high":162.79,"low":159.99,"close":161.72,"volume":790241},{"time":1712102400,"open":162.08,"high":169.97,"low":161.34,"close":169.1,"volume":1285660},{"time":1712188800,"open":169.28,"high":169.99,"low":166.57,"close":168.23,"volume":590358},{"time":1712275200,"open":168.56,"high":169.99,"low":168.06,"close":169.04,"volume":653365},{"time":1712361600,"open":169.22,"high":173.04,"low":167.01,"close":171.33,"volume":599220},{"time":1712448000,"open":172.34,"high":173.71,"low":170.54,"close":172.71,"volume":855246},{"time":1712534400,"open":172.91,"high":173.09,"low":171.47,"close":171.8,"volume":830581},{"time":1712620800,"open":172.15,"high":174.24,"low":171.32,"close":173.83,"volume":947174},{"time":1712707200,"open":173.71,"high":175.73,"low":167.74,"close":168.28,"volume":784498},{"time":1712793600,"open":168.22,"high":170.89,"low":166.28,"close":167.1,"volume":901147},{"time":1712880000,"open":166.34,"high":168.18,"low":164.27,"close":166.04,"volume":659541},{"time":1712966400,"open":166.22,"high":167.34,"low":165.89,"close":166.6,"volume":858026},{"time":1713052800,"open":167.1,"high":173.16,"low":166.99,"close":171.85,"volume":971515},{"time":1713139200,"open":171.66,"high":172.21,"low":170.59,"close":172.19,"volume":769049},{"time":1713225600,"open":171.64,"high":172.15,"low":170.23,"close":170.82,"volume":947035},{"time":1713312000,"open":170.19,"high":170.69,"low":165.55,"close":165.65,"volume":924160},{"time":1713398400,"open":166.49,"high":166.85,"low":164.33,"close":165.02,"volume":1004944},{"time":1713484800,"open":165.96,"high":169.14,"low":165.18,"close":167.71,"volume":577425},{"time":1713571200,"open":168.13,"high":175.39,"low":167.4,"close":173.92,"volume":1228312},{"time":1713657600,"open":174.14,"high":180.92,"low":171.66,"close":179.02,"volume":1136685},{"time":1713744000,"open":179.17,"high":182.6,"low":177.76,"close":181.32,"volume":632347},{"time":1713830400,"open":180.71,"high":183.75,"low":180.52,"close":183.2,"volume":775179},{"time":1713916800,"open":183.91,"high":186.84,"low":182.95,"close":184.86,"volume":840618},{"time":1714003200,"open":185.84,"high":187.38,"low":185.11,"close":185.99,"volume":795672},{"time":1714089600,"open":185.6,"high":186.02,"low":180.64,"close":183.89,"volume":655826},{"time":1714176000,"open":183.39,"high":192.61,"low":180.82,"close":190.66,"volume":1198385},{"time":1714262400,"open":191.76,"high":192.33,"low":186.71,"close":188.83,"volume":1092370},{"time":1714348800,"open":188.62,"high":190.46,"low":183.19,"close":186.54,"volume":878377},{"time":1714435200,"open":186.81,"high":186.9,"low":184.91,"close":186.82,"volume":874716},{"time":1714521600,"open":187.45,"high":190.95,"low":184.19,"close":188.7,"volume":800391},{"time":1714608000,"open":187.71,"high":195.31,"low":187.52,"close":193.29,"volume":1108101},{"time":1714694400,"open":193.89,"high":195.14,"low":191.45,"close":191.59,"volume":682175},{"time":1714780800,"open":190.76,"high":195.54,"low":188.53,"close":194.85,"volume":1129687},{"time":1714867200,"open":194.47,"high":201.37,"low":192.73,"close":197.87,"volume":1189766},{"time":1714953600,"open":197.95,"high":203.37,"low":196.36,"close":201.72,"volume":765702},{"time":1715040000,"open":200.46,"high":201.6,"low":198.8,"close":201.12,"volume":831324},{"time":1715126400,"open":200.49,"high":208.38,"low":200.4,"close":205.77,"volume":888579},{"time":1715212800,"open":205.87,"high":206.06,"low":201.2,"close":204.7,"volume":902750},{"time":1715299200,"open":205.05,"high":212.03,"low":203.91,"close":211.95,"volume":1239552},{"time":1715385600,"open":212.41,"high":212.69,"low":209.84,"close":211.45,"volume":703843},{"time":1715472000,"open":211.66,"high":220.09,"low":210.75,"close":219.21,"volume":1033158},{"time":1715558400,"open":219.63,"high":224.74,"low":218.13,"close":224.67,"volume":1277345},{"time":1715644800,"open":225.35,"high":234.07,"low":225.08,"close":231.27,"volume":813097},{"time":1715731200,"open":231.5,"high":232.58,"low":222.84,"close":225.87,"volume":1111528},{"time":1715817600,"open":225.99,"high":232.84,"low":225.05,"close":230.56,"volume":829289},{"time":1715904000,"open":229.63,"high":230.99,"low":221.07,"close":224.3,"volume":978249},{"time":1715990400,"open":225.56,"high":229.05,"low":223.12,"close":228,"volume":1046660},{"time":1716076800,"open":230.17,"high":230.53,"low":225.25,"close":230.11,"volume":748126},{"time":1716163200,"open":231,"high":231.78,"low":230.43,"close":231.13,"volume":893667},{"time":1716249600,"open":230.55,"high":234.69,"low":230.47,"close":233.3,"volume":1071688},{"time":1716336000,"open":232.51,"high":241.58,"low":232.34,"close":239.38,"volume":888519},{"time":1716422400,"open":239.63,"high":239.69,"low":234.77,"close":237.77,"volume":941785},{"time":1716508800,"open":237.04,"high":241.34,"low":235.47,"close":238.95,"volume":887142},{"time":1716595200,"open":238.44,"high":240.24,"low":234.5,"close":235.15,"volume":988333},{"time":1716681600,"open":233.49,"high":238.02,"low":232.9,"close":236.78,"volume":942141},{"time":1716768000,"open":236.7,"high":236.89,"low":232.67,"close":234.55,"volume":798215},{"time":1716854400,"open":233.81,"high":233.94,"low":227.3,"close":228,"volume":1304013},{"time":1716940800,"open":230.07,"high":233.05,"low":223.06,"close":225.26,"volume":1356427},{"time":1717027200,"open":223.74,"high":225.6,"low":223.39,"close":225.37,"volume":1041743},{"time":1717113600,"open":224.97,"high":225.58,"low":210.08,"close":214.72,"volume":1675063},{"time":1717200000,"open":214.02,"high":214.16,"low":211.84,"close":214.09,"volume":765082},{"time":1717286400,"open":214.73,"high":217.35,"low":213.45,"close":215.33,"volume":913488},{"time":1717372800,"open":214.15,"high":215.79,"low":211.16,"close":212.24,"volume":1013818},{"time":1717459200,"open":211.71,"high":216.35,"low":208.71,"close":213.03,"volume":1000597},{"time":1717545600,"open":213.01,"high":214.89,"low":211.09,"close":211.71,"volume":1057530},{"time":1717632000,"open":210.42,"high":211.22,"low":202.46,"close":204.24,"volume":954836},{"time":1717718400,"open":205.45,"high":206.68,"low":203.89,"close":204.99,"volume":956703},{"time":1717804800,"open":205.23,"high":207.16,"low":198.02,"close":202.45,"volume":913048},{"time":1717891200,"open":203.17,"high":205.79,"low":196,"close":197.56,"volume":960044},{"time":1717977600,"open":196.77,"high":200.71,"low":195.26,"close":199.96,"volume":994919},{"time":1718064000,"open":199.16,"high":202.58,"low":195.54,"close":197.32,"volume":1182955},{"time":1718150400,"open":199.57,"high":200.26,"low":198.07,"close":199.32,"volume":854859},{"time":1718236800,"open":198.78,"high":201.26,"low":190.5,"close":193.5,"volume":1174468},{"time":1718323200,"open":193.85,"high":198.23,"low":191.69,"close":197.44,"volume":1013151},{"time":1718409600,"open":198.24,"high":201.94,"low":189.51,"close":191.29,"volume":1051588},{"time":1718496000,"open":190.64,"high":192.54,"low":183.54,"close":185.09,"volume":1408326},{"time":1718582400,"open":184.72,"high":185.14,"low":177.33,"close":181.53,"volume":1117803},{"time":1718668800,"open":181.54,"high":183.08,"low":177.42,"close":183.05,"volume":838000}];
+  var times = ohlcv.map(function(c) { return c.time; }).concat([]);
+  var overlaySeries = [];
+  var panel1Series = [{"id":"p4","name":"RSI","data":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,51.339764201500536,60.601677755279155,60.33852493519725,51.45415908491558,41.58947698489588,44.47920582911111,46.60116797844427,45.14227906303562,44.31077270176922,48.97684024076618,49.26297428551163,49.58535360667554,46.5089711189208,44.739471689243025,56.38204484332946,62.35247211485357,60.823109198494286,70.6931829843345,58.59783802190928,60.53746838135327,54.86737359134678,59.56193552784954,53.75062898069033,48.14423570990767,49.8075462401256,49.662731019405676,45.378286219183785,46.729224070786785,51.13272085120966,50.548481580295615,56.54414909924609,60.07549108195577,56.51503902759104,60.390756753313,63.61702932626866,64.07585751408557,65.18218560327074,67.15854290501035,71.45496091756569,74.00052661941837,72.64151312820482,66.42335792595206,60.86034487907194,61.306495854861645,65.0961015999265,64.71878093724482,62.16133792043035,52.74876793668524,44.805460469123176,38.43153848467339,35.86321298337408,34.16684054104202,29.29326235336478,28.333534255051035,28.150073561180122,23.873455016975868,23.446091022067634,20.79876541278189,20.342860333971885,18.739812403655094,17.123840955978167,16.753054005684845,18.05325899002345,18.51014775177609,17.857083198244467,16.52192815347152,15.697046054323465,22.259037412678467,21.03900528904036,19.57469482562,27.16632277591819,33.054102687800835,30.265311217856834,32.73982390015216,31.499612583469215,30.520045724760493,30.49141524577297,28.05404214652306,32.93245248943488,46.22570380591919,45.091066977297515,46.40995497295778,50.06196143979659,52.17697309141826,50.65348997252168,53.888024717159915,45.170521595969795,43.55715500355359,42.10238870285265,43.182046581287246,52.18431317657783,52.70691179203639,50.320375394535596,42.49974935550446,41.650275119603045,46.56175576699763,55.809336832007766,61.675050005867256,63.99608844580103,65.81834100995593,67.38788251328666,68.44990893848315,64.26164811924171,70.5233576031996,67.10093174241572,62.98198222594332,63.27879465215557,65.29110170556376,69.66229107175157,66.33038880072169,69.35714277091449,71.87912421933862,74.73400221672262,73.481972260334,76.73498787912258,74.47113394270858,78.9933446706585,77.96757470836701,81.89668324148784,84.0517483866144,86.19159116619801,77.07904728820688,79.14166238991902,70.0770818789336,72.1103632176515,73.22760253083284,73.77452912989841,74.94711271737904,77.92525075961515,75.37023325848082,75.99156053189367,69.87809525521591,70.95740523562154,67.39928208974808,58.172283004441475,54.79300243040531,54.90625582960273,43.53464071206489,42.96772523944905,44.49967557621085,41.50759656915075,42.570766120768816,41.222520165945234,34.553255075826286,35.67844369257173,33.57326943372192,29.913834261210752,33.73163904047124,31.686897131165537,34.90612650544476,30.414476322323424,36.38260363026589,31.79817744429596,27.971605669999036,26.0343067154448,28.31713311609724],"type":"line","color":"#b39ddb","colors":["#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#ef5350","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#ef5350","#ef5350","#ef5350","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#26a69a","#26a69a","#26a69a","#26a69a","#26a69a","#26a69a","#26a69a","#26a69a","#26a69a","#26a69a","#26a69a","#26a69a","#26a69a","#26a69a","#26a69a","#26a69a","#26a69a","#26a69a","#26a69a","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#26a69a","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#ef5350","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#ef5350","#ef5350","#ef5350","#ef5350","#ef5350","#ef5350","#ef5350","#ef5350","#ef5350","#ef5350","#ef5350","#ef5350","#ef5350","#ef5350","#ef5350","#ef5350","#ef5350","#ef5350","#ef5350","#ef5350","#b39ddb","#ef5350","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#26a69a","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#b39ddb","#26a69a","#26a69a","#26a69a"],"style":"line","lineWidth":2,"priceLines":[{"price":70,"title":"Sobrecompra","color":"rgba(239,83,80,0.7)","lineStyle":"dashed","lineWidth":1},{"price":50,"title":"Media","color":"rgba(120,123,134,0.5)","lineStyle":"dotted","lineWidth":1},{"price":30,"title":"Sobreventa","color":"rgba(38,166,154,0.7)","lineStyle":"dashed","lineWidth":1}]}];
+  var panel2Series = [];
+  var visuals = {"legend":{"panel":"RSI 14 70 30"},"fills":[{"pane":"panel","upper":[70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70],"lower":[30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30],"colors":["rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)","rgba(126,87,194,0.15)"]},{"pane":"panel","upper":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70.6931829843345,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,71.45496091756569,74.00052661941837,72.64151312820482,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70.5233576031996,70,70,70,70,70,70,70,71.87912421933862,74.73400221672262,73.481972260334,76.73498787912258,74.47113394270858,78.9933446706585,77.96757470836701,81.89668324148784,84.0517483866144,86.19159116619801,77.07904728820688,79.14166238991902,70.0770818789336,72.1103632176515,73.22760253083284,73.77452912989841,74.94711271737904,77.92525075961515,75.37023325848082,75.99156053189367,70,70.95740523562154,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70],"lower":[70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70],"colors":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"rgba(239,83,80,0.45)",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"rgba(239,83,80,0.45)","rgba(239,83,80,0.45)","rgba(239,83,80,0.45)",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"rgba(239,83,80,0.45)",null,null,null,null,null,null,null,"rgba(239,83,80,0.45)","rgba(239,83,80,0.45)","rgba(239,83,80,0.45)","rgba(239,83,80,0.45)","rgba(239,83,80,0.45)","rgba(239,83,80,0.45)","rgba(239,83,80,0.45)","rgba(239,83,80,0.45)","rgba(239,83,80,0.45)","rgba(239,83,80,0.45)","rgba(239,83,80,0.45)","rgba(239,83,80,0.45)","rgba(239,83,80,0.45)","rgba(239,83,80,0.45)","rgba(239,83,80,0.45)","rgba(239,83,80,0.45)","rgba(239,83,80,0.45)","rgba(239,83,80,0.45)","rgba(239,83,80,0.45)","rgba(239,83,80,0.45)",null,"rgba(239,83,80,0.45)",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]},{"pane":"panel","upper":[30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30],"lower":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,29.29326235336478,28.333534255051035,28.150073561180122,23.873455016975868,23.446091022067634,20.79876541278189,20.342860333971885,18.739812403655094,17.123840955978167,16.753054005684845,18.05325899002345,18.51014775177609,17.857083198244467,16.52192815347152,15.697046054323465,22.259037412678467,21.03900528904036,19.57469482562,27.16632277591819,30,30,30,30,30,30,28.05404214652306,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,29.913834261210752,30,30,30,30,30,30,27.971605669999036,26.0343067154448,28.31713311609724],"colors":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"rgba(38,166,154,0.45)","rgba(38,166,154,0.45)","rgba(38,166,154,0.45)","rgba(38,166,154,0.45)","rgba(38,166,154,0.45)","rgba(38,166,154,0.45)","rgba(38,166,154,0.45)","rgba(38,166,154,0.45)","rgba(38,166,154,0.45)","rgba(38,166,154,0.45)","rgba(38,166,154,0.45)","rgba(38,166,154,0.45)","rgba(38,166,154,0.45)","rgba(38,166,154,0.45)","rgba(38,166,154,0.45)","rgba(38,166,154,0.45)","rgba(38,166,154,0.45)","rgba(38,166,154,0.45)","rgba(38,166,154,0.45)",null,null,null,null,null,null,"rgba(38,166,154,0.45)",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"rgba(38,166,154,0.45)",null,null,null,null,null,null,"rgba(38,166,154,0.45)","rgba(38,166,154,0.45)","rgba(38,166,154,0.45)"]}],"markers":[],"backgrounds":[]};
+  var BORDER = "#232a37";
+
+  var chartOptions = {
+    autoSize: true,
+    layout: { background: { type: 'solid', color: "#0b0e14" }, textColor: "#c9cfda" },
+    grid: { vertLines: { color: "#141923" }, horzLines: { color: "#141923" } },
+    crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+    leftPriceScale: { visible: false },
+    rightPriceScale: { borderColor: BORDER, mode: 0, minimumWidth: 80 },
+    timeScale: { borderColor: BORDER, timeVisible: true, rightOffset: 5 },
+  };
+
+  var mainChart = LightweightCharts.createChart(document.getElementById('main-chart'), chartOptions);
+  window.__charts.push(mainChart);
+
+  var LINE_STYLE = { solid: 0, dotted: 1, dashed: 2 };
+
+  // Serie alineada a times: el warm-up (NaN/null) se emite como whitespace ({ time })
+  // para que todos los paneles tengan los mismos índices lógicos y el scroll quede sincronizado.
+  // En líneas, LWC pinta cada tramo con el color de su punto inicial y une los huecos: el punto
+  // anterior a un hueco se vuelve transparente (corta la línea, como plot.style_linebr) y el color
+  // por barra se toma de la barra siguiente (en Pine el color de la barra i es el del tramo que llega a i).
+  function plotAligned(chart, s, legend) {
+    var segmented = (s.type || 'line') === 'line' && s.style !== 'circles';
+    var colorKey = s.type === 'area' ? 'lineColor' : 'color';
+    var n = s.data.length;
+    var mapped = times.map(function(t, i) {
+      var v = s.data[i];
+      if (v == null || isNaN(v)) return { time: t };
+      var point = { time: t, value: v };
+      var col = s.colors ? s.colors[i] : null;
+      if (segmented) {
+        var nx = s.data[i + 1];
+        if (i + 1 < n && (nx == null || isNaN(nx))) col = 'rgba(0,0,0,0)';
+        else if (s.colors && i + 1 < n && s.colors[i + 1]) col = s.colors[i + 1];
+      }
+      if (col) point[colorKey] = col;
+      return point;
+    });
+    var lastV = s.data[ohlcv.length - 1];
+    var hasLast = lastV != null && !isNaN(lastV);
+    var ser;
+    if (s.style || s.lineWidth || s.lineStyle || s.histBase) {
+      var common = { title: '', priceLineVisible: false, lastValueVisible: hasLast };
+      var lw = s.lineWidth || 1;
+      if (s.type === 'histogram') {
+        ser = chart.addSeries(LightweightCharts.HistogramSeries, Object.assign(common, { color: s.color, base: s.histBase || 0 }));
+      } else if (s.type === 'area') {
+        ser = chart.addSeries(LightweightCharts.AreaSeries, Object.assign(common, { lineColor: s.color, topColor: fade(s.color, 0.35), bottomColor: fade(s.color, 0), lineWidth: lw }));
+      } else {
+        var dots = s.style === 'circles';
+        ser = chart.addSeries(LightweightCharts.LineSeries, Object.assign(common, {
+          color: s.color, lineWidth: lw, lineStyle: LINE_STYLE[s.lineStyle] || 0,
+          lineType: s.style === 'stepline' ? 1 : 0, lineVisible: !dots,
+          pointMarkersVisible: dots, pointMarkersRadius: dots ? Math.max(1.5, lw + 0.5) : undefined,
+          crosshairMarkerVisible: !dots,
+        }));
+      }
+    } else {
+      ser = addTypedSeries(chart, s.type, s.color, '', mapped);
+      ser.applyOptions({ priceLineVisible: false, lastValueVisible: hasLast });
+    }
+    ser.setData(mapped);
+    (s.priceLines || []).forEach(function(pl) {
+      ser.createPriceLine({ price: pl.price, color: pl.color || BORDER, lineWidth: pl.lineWidth || 1, lineStyle: LINE_STYLE[pl.lineStyle || 'dashed'], axisLabelVisible: true, title: pl.title || '' });
+    });
+    if (s.id) seriesById[s.id] = ser;
+    if (legend) legend.add(s.name, s.colors ? null : s.color, ser, s);
+    return ser;
+  }
+  var seriesById = {};
+
+  // ── Relleno entre dos curvas (fill) y fondo por barra (bgcolor): series personalizadas ──
+  function BandView() { this._data = null; }
+  BandView.prototype.renderer = function() { var self = this; return { draw: function(target, toY) { drawBand(self._data, target, toY); } }; };
+  BandView.prototype.update = function(data) { this._data = data; };
+  BandView.prototype.priceValueBuilder = function(row) { return [row.lo, row.hi, row.hi]; };
+  BandView.prototype.isWhitespace = function(row) { return row.hi == null || row.lo == null; };
+  BandView.prototype.defaultOptions = function() { return { color: 'rgba(0,0,0,0)' }; };
+  // Cada tramo entre dos barras contiguas se pinta con el color de la barra izquierda;
+  // los tramos consecutivos del mismo color forman un solo polígono (sin costuras).
+  function drawBand(data, target, toY) {
+    if (!data || !data.visibleRange) return;
+    target.useBitmapCoordinateSpace(function(scope) {
+      var ctx = scope.context, hr = scope.horizontalPixelRatio, vr = scope.verticalPixelRatio;
+      var bars = data.bars, last = Math.min(bars.length - 1, data.visibleRange.to + 1);
+      var i = Math.max(0, data.visibleRange.from - 1);
+      while (i < last) {
+        var a = bars[i];
+        if (bars[i + 1].time !== a.time + 1) { i++; continue; }
+        var color = a.originalData.c, pts = [a], j = i + 1;
+        pts.push(bars[j]);
+        while (j < last && bars[j + 1].time === bars[j].time + 1 && bars[j].originalData.c === color) { j++; pts.push(bars[j]); }
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        pts.forEach(function(p, k) { var x = p.x * hr, y = toY(p.originalData.hi) * vr; if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+        for (var k = pts.length - 1; k >= 0; k--) ctx.lineTo(pts[k].x * hr, toY(pts[k].originalData.lo) * vr);
+        ctx.closePath();
+        ctx.fill();
+        i = j;
+      }
+    });
+  }
+  function addFill(chart, f) {
+    var ser = chart.addCustomSeries(new BandView(), { priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+    ser.setData(times.map(function(t, i) {
+      var a = f.upper[i], b = f.lower[i];
+      if (a == null || b == null || isNaN(a) || isNaN(b) || !f.colors[i]) return { time: t };
+      return { time: t, hi: Math.max(a, b), lo: Math.min(a, b), c: f.colors[i] };
+    }));
+  }
+
+  function BgView() { this._data = null; }
+  BgView.prototype.renderer = function() { var self = this; return { draw: function(target) { drawBg(self._data, target); } }; };
+  BgView.prototype.update = function(data) { this._data = data; };
+  BgView.prototype.priceValueBuilder = function() { return [0]; };
+  BgView.prototype.isWhitespace = function(row) { return !row.c; };
+  BgView.prototype.defaultOptions = function() { return { color: 'rgba(0,0,0,0)' }; };
+  function drawBg(data, target) {
+    if (!data || !data.visibleRange) return;
+    target.useBitmapCoordinateSpace(function(scope) {
+      var ctx = scope.context, hr = scope.horizontalPixelRatio, h = scope.bitmapSize.height, w = data.barSpacing * hr;
+      for (var i = data.visibleRange.from; i < data.visibleRange.to; i++) {
+        var b = data.bars[i]; if (!b) continue;
+        ctx.fillStyle = b.originalData.c;
+        ctx.fillRect(Math.round(b.x * hr - w / 2), 0, Math.ceil(w), h);
+      }
+    });
+  }
+  function addBackground(chart, bgItem) {
+    var ser = chart.addCustomSeries(new BgView(), { priceScaleId: 'vela-bg', priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+    chart.priceScale('vela-bg').applyOptions({ visible: false, scaleMargins: { top: 0, bottom: 0 } });
+    ser.setData(times.map(function(t, i) { return bgItem.colors[i] ? { time: t, c: bgItem.colors[i] } : { time: t }; }));
+  }
+
+  function addMarkers(pane, defaultSeries) {
+    var groups = {};
+    (visuals.markers || []).filter(function(m) { return m.pane === pane; }).forEach(function(m) {
+      var key = m.seriesId && seriesById[m.seriesId] ? m.seriesId : '__default';
+      groups[key] = (groups[key] || []).concat(m.items);
+    });
+    Object.keys(groups).forEach(function(key) {
+      var target = key === '__default' ? defaultSeries : seriesById[key];
+      if (!target) return;
+      var items = groups[key].slice().sort(function(a, b) { return a.i - b.i; }).map(function(m) {
+        var out = { time: times[m.i], position: m.position, shape: m.shape, color: m.color, size: m.size || 1 };
+        if (m.text) out.text = m.text;
+        if (m.price != null) out.price = m.price;
+        return out;
+      });
+      LightweightCharts.createSeriesMarkers(target, items);
+    });
+  }
+
+  // ── Leyenda por panel (título del indicador + series con su valor bajo el cursor) ──
+  function Legend(containerId, chart, title) {
+    var box = document.createElement('div');
+    box.className = 'legend';
+    if (title) { var t = document.createElement('div'); t.className = 'legend-title'; t.textContent = title; box.appendChild(t); }
+    var items = [];
+    var el = document.getElementById(containerId);
+    this.add = function(name, color, ser, s) {
+      var row = document.createElement('div'); row.className = 'legend-row';
+      var sw = document.createElement('span'); sw.className = 'sw';
+      sw.style.background = color || (s.colors && s.colors.filter(Boolean).slice(-1)[0]) || BORDER;
+      var nm = document.createElement('span'); nm.textContent = name;
+      var val = document.createElement('span'); val.className = 'val';
+      row.appendChild(sw); row.appendChild(nm); row.appendChild(val); box.appendChild(row);
+      items.push({ ser: ser, val: val, sw: sw, s: s });
+    };
+    function fmt(v) { return v == null || isNaN(v) ? '' : Math.abs(v) >= 1000 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(2) : v.toFixed(4); }
+    // Sin cursor: valor de la última vela (vacío si la serie es na ahí).
+    function show(param) {
+      items.forEach(function(it) {
+        var d = param && param.seriesData ? param.seriesData.get(it.ser) : null;
+        var v = d ? d.value : it.s.data[ohlcv.length - 1];
+        it.val.textContent = fmt(v);
+        var c = it.s.colors ? it.s.colors[d ? times.indexOf(param.time) : ohlcv.length - 1] : null;
+        if (c && c !== 'rgba(0,0,0,0)') it.sw.style.background = c;
+      });
+    }
+    this.mount = function() {
+      if (!title && !items.length) return;
+      el.appendChild(box);
+      show(null);
+      chart.subscribeCrosshairMove(function(param) { show(param && param.time !== undefined ? param : null); });
+    };
+  }
+
+  var UP = "#26a69a";
+  var DOWN = "#ef5350";
+  var legendMain = new Legend('main-chart', mainChart, (visuals.legend || {}).overlay);
+
+  (visuals.backgrounds || []).filter(function(b) { return b.pane === 'overlay'; }).forEach(function(b) { addBackground(mainChart, b); });
+  (visuals.fills || []).filter(function(f) { return f.pane === 'overlay'; }).forEach(function(f) { addFill(mainChart, f); });
+
+  var whitespace = times.slice(ohlcv.length).map(function(t) { return { time: t }; });
+  var candles = ohlcv;
+  if (visuals.barColors) {
+    candles = ohlcv.map(function(c, i) { var col = visuals.barColors[i]; return col ? Object.assign({}, c, { color: col, borderColor: col, wickColor: col }) : c; });
+  }
+  var priceSeries;
+  var candleType = "candlestick";
+  if (candleType === 'bar') {
+    priceSeries = mainChart.addSeries(LightweightCharts.BarSeries, { upColor: UP, downColor: DOWN });
+    priceSeries.setData(candles.concat(whitespace));
+  } else if (candleType === 'line') {
+    priceSeries = mainChart.addSeries(LightweightCharts.LineSeries, { color: UP });
+    priceSeries.setData(ohlcv.map(function(c) { return { time: c.time, value: c.close }; }).concat(whitespace));
+  } else if (candleType === 'area') {
+    priceSeries = mainChart.addSeries(LightweightCharts.AreaSeries, { lineColor: UP, topColor: fade(UP, 0.4), bottomColor: fade(UP, 0) });
+    priceSeries.setData(ohlcv.map(function(c) { return { time: c.time, value: c.close }; }).concat(whitespace));
+  } else if (candleType === 'baseline') {
+    priceSeries = mainChart.addSeries(LightweightCharts.BaselineSeries, { baseValue: { type: 'price', price: ohlcv[0].close } });
+    priceSeries.setData(ohlcv.map(function(c) { return { time: c.time, value: c.close }; }).concat(whitespace));
+  } else {
+    priceSeries = mainChart.addSeries(LightweightCharts.CandlestickSeries, { upColor: UP, downColor: DOWN, borderUpColor: UP, borderDownColor: DOWN, wickUpColor: UP, wickDownColor: DOWN });
+    priceSeries.setData(candles.concat(whitespace));
+  }
+
+  
+
+  overlaySeries.forEach(function(s) { plotAligned(mainChart, s, legendMain); });
+  addMarkers('overlay', priceSeries);
+  legendMain.mount();
+
+  mainChart.timeScale().fitContent();
+
+  function buildPanel(id, list, timeVisible, title, withVisuals) {
+    var chart = LightweightCharts.createChart(document.getElementById(id), chartOptions);
+    window.__charts.push(chart);
+    chart.timeScale().applyOptions({ visible: timeVisible });
+    chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.16, bottom: 0.06 } });
+    var legend = new Legend(id, chart, title);
+    if (withVisuals) {
+      (visuals.backgrounds || []).filter(function(b) { return b.pane === 'panel'; }).forEach(function(b) { addBackground(chart, b); });
+      (visuals.fills || []).filter(function(f) { return f.pane === 'panel'; }).forEach(function(f) { addFill(chart, f); });
+    }
+    var first = null;
+    list.forEach(function(s) { var ser = plotAligned(chart, s, legend); first = first || ser; });
+    if (withVisuals && first) addMarkers('panel', first);
+    legend.mount();
+    chart.timeScale().fitContent();
+    return chart;
+  }
+
+  var panel1Chart = buildPanel('panel1-chart', panel1Series, true, (visuals.legend || {}).panel, true);
+  
+
+  
+  mainChart.timeScale().subscribeVisibleLogicalRangeChange(function(range) {
+    if (range) panel1Chart.timeScale().setVisibleLogicalRange(range);
+    
+  });
+  
+  
+
+  // autoSize puede medir el contenedor después de crear el gráfico: reajustar al ancho final
+  requestAnimationFrame(function() {
+    if (window.__afterFit) window.__afterFit();
+    else window.__charts.forEach(function(c) { c.timeScale().fitContent(); });
+  });
+
+  // Export button
+  document.getElementById('btn-export').addEventListener('click', function() {
+    var canvases = window.__charts.map(function(c) { return c.takeScreenshot(); });
+    if (!canvases.length) return;
+
+    var headerH = 36;
+    var totalH = canvases.reduce(function(s, c) { return s + c.height; }, 0) + headerH;
+    var out = document.createElement('canvas');
+    out.width = canvases[0].width;
+    out.height = totalH;
+    var ctx = out.getContext('2d');
+
+    // Draw header background + text
+    ctx.fillStyle = "#0b0e14";
+    ctx.fillRect(0, 0, out.width, headerH);
+    ctx.fillStyle = "#c9cfda";
+    ctx.font = 'bold 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillText("RSI (14) · zonas de sobrecompra y sobreventa", 16, 23);
+    ctx.font = '13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.globalAlpha = 0.6;
+    ctx.fillText("diario · datos sintéticos", 16 + ctx.measureText("RSI (14) · zonas de sobrecompra y sobreventa  ").width + 4, 23);
+    ctx.globalAlpha = 1;
+
+    // Draw chart canvases below header
+    var y = headerH;
+    canvases.forEach(function(c) { ctx.drawImage(c, 0, y); y += c.height; });
+
+    var link = document.createElement('a');
+    var slug = "RSI (14) · zonas de sobrecompra y sobreventa".replace(/[^a-zA-Z0-9]/g, '-').toLowerCase();
+    link.download = slug + '-' + "diario · datos sintéticos".replace(/[^a-zA-Z0-9]/g, '-').toLowerCase() + '.png';
+    link.href = out.toDataURL('image/png');
+    link.click();
+  });
+})();
+</script>
+</body>
+</html>
