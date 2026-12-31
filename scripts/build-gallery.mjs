@@ -115,12 +115,12 @@ function operaciones() {
   const iS = 86, slS = Math.round(highest(ohlcv, iS - 8, iS) * 1.03 * 100) / 100;
   const eS = ohlcv[iS].close, tpS = Math.round((eS - 2 * (slS - eS)) * 100) / 100;
   return {
-    slug: 'operaciones', symbol: 'Operaciones · Long ganadora y Short perdedora', timeframe: TF,
+    slug: 'operaciones', symbol: 'Operaciones · Largo ganador y corto perdedor', timeframe: TF,
     options: { ...theme, showVolume: false },
     ohlcv,
     trades: [
-      simulate(ohlcv, { side: 'long', i: iL, stopLoss: slL, takeProfit: tpL, qty: 100, label: 'Long' }),
-      simulate(ohlcv, { side: 'short', i: iS, stopLoss: slS, takeProfit: tpS, qty: 100, label: 'Short' }),
+      simulate(ohlcv, { side: 'long', i: iL, stopLoss: slL, takeProfit: tpL, qty: 100 }),
+      simulate(ohlcv, { side: 'short', i: iS, stopLoss: slS, takeProfit: tpS, qty: 100 }),
     ],
   };
 }

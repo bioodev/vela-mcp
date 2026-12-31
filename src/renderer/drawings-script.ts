@@ -40,20 +40,48 @@ export const DRAWINGS_JS = String.raw`
     ctx.fillText(text, left + 6, y + 0.5);
     return { x: left, y: y - h / 2, w: w, h: h };
   }
-  // Coloca una etiqueta en la primera posición candidata que no pise otra ya colocada en este repintado.
-  // optional: si no cabe en ninguna, se omite; si no, se dibuja en la primera candidata.
-  function vPlace(ctx, placed, text, x, ys, align, bg, fg, optional, outline) {
-    if (!text) return null;
+  // Velas visibles en píxeles (para que las etiquetas eviten taparlas).
+  function vCandles(e, bars) {
+    var out = [], vr = e.ts.getVisibleLogicalRange();
+    if (!vr) return out;
+    var hw = Math.max(1, e.ts.options().barSpacing * 0.45);
+    for (var i = Math.max(0, Math.floor(vr.from)); i <= Math.min(bars.length - 1, Math.ceil(vr.to)); i++) {
+      var x = e.X(i), yh = e.Y(bars[i].high), yl = e.Y(bars[i].low);
+      if (x != null && yh != null && yl != null) out.push({ x0: x - hw, x1: x + hw, y0: yh, y1: yl });
+    }
+    return out;
+  }
+  function vCandleHits(e, r) {
+    var n = 0;
+    (e.candles || []).forEach(function(c) { if (c.x0 < r.x + r.w && r.x < c.x1 && c.y0 < r.y + r.h && r.y < c.y1) n++; });
+    return n;
+  }
+  // Busca la mejor posición candidata para una etiqueta: la primera que no pisa otra etiqueta ni velas;
+  // si todas pisan velas, la que menos. Devuelve { y, rect, hits } o null si choca con otra etiqueta.
+  function vFind(ctx, e, text, x, ys, align) {
     ctx.font = '600 11px ' + VELA_FONT;
     var w = Math.ceil(ctx.measureText(text).width) + 12, h = 18;
-    var left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+    var left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x, best = null;
     for (var i = 0; i < ys.length; i++) {
       var r = { x: left - 2, y: ys[i] - h / 2 - 1, w: w + 4, h: h + 2 };
-      var hit = placed.some(function(p) { return r.x < p.x + p.w && p.x < r.x + r.w && r.y < p.y + p.h && p.y < r.y + r.h; });
-      if (!hit) { placed.push(r); return vPill(ctx, text, x, ys[i], align, bg, fg, true, outline); }
+      var hit = e.placed.some(function(p) { return r.x < p.x + p.w && p.x < r.x + r.w && r.y < p.y + p.h && p.y < r.y + r.h; });
+      if (hit) continue;
+      var n = vCandleHits(e, r);
+      if (!best || n < best.hits) best = { y: ys[i], rect: r, hits: n };
+      if (n === 0) break;
     }
+    return best;
+  }
+  // Coloca una etiqueta en la mejor posición candidata (ver vFind).
+  // optional: si no cabe en ninguna, se omite; si no, se dibuja en la primera candidata.
+  function vPlace(ctx, e, text, x, ys, align, bg, fg, optional, outline) {
+    if (!text) return null;
+    var f = vFind(ctx, e, text, x, ys, align);
+    if (f) { e.placed.push(f.rect); return vPill(ctx, text, x, f.y, align, bg, fg, true, outline); }
     if (optional) return null;
-    placed.push({ x: left - 2, y: ys[0] - h / 2 - 1, w: w + 4, h: h + 2 });
+    var w = Math.ceil(ctx.measureText(text).width) + 12, h = 18;
+    var left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+    e.placed.push({ x: left - 2, y: ys[0] - h / 2 - 1, w: w + 4, h: h + 2 });
     return vPill(ctx, text, x, ys[0], align, bg, fg, true, outline);
   }
   // Texto con halo del color de fondo (legible sobre velas y rejilla).
@@ -120,6 +148,7 @@ export const DRAWINGS_JS = String.raw`
     var self = this;
     this._env(target, function(ctx, e) {
       e.placed = [];
+      e.candles = vCandles(e, self._bars);
       e.entries = self._d.trades.map(function(t) { return t.x1; }).sort(function(a, b) { return a - b; });
       self._d.items.forEach(function(it) { ctx.save(); self['_' + it.k](ctx, e, it, background); ctx.restore(); });
       self._d.trades.forEach(function(t) { ctx.save(); self._trade(ctx, e, t, background); ctx.restore(); });
@@ -243,16 +272,16 @@ export const DRAWINGS_JS = String.raw`
     // TP por fuera de su borde lejano, SL por fuera del suyo, R:R centrado sobre la línea de entrada.
     // Si la caja es más estrecha que la etiqueta, se omite (reaparece al hacer zoom).
     function fits(text, slack) { ctx.font = '600 11px ' + VELA_FONT; return text && ctx.measureText(text).width + 12 <= w + slack; }
-    if (yT != null && fits(t.tpText, 40)) vPlace(ctx, e.placed, t.tpText, cx, [yT + (yT < yE ? -12 : 12)], 'center', e.up, null, true);
-    if (yS != null && fits(t.slText, 40)) vPlace(ctx, e.placed, t.slText, cx, [yS + (yS < yE ? -12 : 12)], 'center', e.down, null, true);
-    if (fits(t.rrText, -8)) vPlace(ctx, e.placed, t.rrText, cx, [yE], 'center', e.text, e.bg, true);
+    if (yT != null && fits(t.tpText, 40)) vPlace(ctx, e, t.tpText, cx, [yT + (yT < yE ? -12 : 12)], 'center', e.up, null, true);
+    if (yS != null && fits(t.slText, 40)) vPlace(ctx, e, t.slText, cx, [yS + (yS < yE ? -12 : 12)], 'center', e.down, null, true);
+    if (fits(t.rrText, -8)) vPlace(ctx, e, t.rrText, cx, [yE], 'center', e.text, e.bg, true);
     // Etiqueta de entrada junto a la flecha nativa: bajo la vela en largos, encima en cortos.
     var b = this._bars[t.x1];
     if (t.entryText && b) {
       // La flecha nativa crece con el espaciado de barras: la etiqueta se aparta en proporción.
       var yb = long ? e.Y(b.low) : e.Y(b.high), sg = long ? 1 : -1;
       var off = 25 + Math.max(4, Math.min(30, e.ts.options().barSpacing));
-      if (yb != null) vPlace(ctx, e.placed, t.entryText, x1, [yb + sg * off, yb + sg * (off + 22), yb + sg * (off + 44)], 'center', e.bg, e.text, false, long ? e.up : e.down);
+      if (yb != null) vPlace(ctx, e, t.entryText, x1, [yb + sg * off, yb + sg * (off + 22), yb + sg * (off + 44), yb + sg * (off + 66), yb + sg * (off + 88)], 'center', e.bg, e.text, false, long ? e.up : e.down);
     }
     // P&L junto a la salida: completo si cabe hasta la siguiente entrada; si no, solo el %.
     if (t.pnlText && xx != null && yx != null) {
@@ -260,8 +289,14 @@ export const DRAWINGS_JS = String.raw`
       var next = e.entries.filter(function(v) { return v > t.exitX; })[0];
       var room = (next != null ? e.X(next) : e.w) - xx - 12;
       ctx.font = '600 11px ' + VELA_FONT;
+      var ysP = [yx, yx + dir * 22, yx - dir * 22, yx + dir * 44, yx - dir * 44, yx + dir * 66, yx - dir * 66];
       var label = ctx.measureText(t.pnlText).width + 12 <= room ? t.pnlText : t.pnlShort;
-      vPlace(ctx, e.placed, label, xx + 8, [yx, yx + dir * 22, yx - dir * 22, yx + dir * 44, yx - dir * 44, yx + dir * 66], 'left', c, null, false);
+      // Si el texto completo tapa velas y el % solo no, se prefiere el % solo.
+      if (label !== t.pnlShort) {
+        var fFull = vFind(ctx, e, label, xx + 8, ysP, 'left'), fShort = vFind(ctx, e, t.pnlShort, xx + 8, ysP, 'left');
+        if (fShort && (!fFull || fShort.hits < fFull.hits)) label = t.pnlShort;
+      }
+      vPlace(ctx, e, label, xx + 8, ysP, 'left', c, null, false);
     }
   };
 

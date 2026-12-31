@@ -683,7 +683,7 @@ export function renderHtml(
     var f = velaFormats[digits] || (velaFormats[digits] = new Intl.NumberFormat(LOCALE_TAG, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false, signDisplay: 'negative' }));
     return f.format(v);
   }
-  var LOCALIZATION = { locale: LOCALE_TAG, priceFormatter: function(p) { var a = Math.abs(p); return velaNum(p, a >= 1 ? 2 : a >= 0.01 ? 4 : 6); } };
+  var LOCALIZATION = { locale: LOCALE_TAG, priceFormatter: function(p) { var a = Math.abs(p); return velaNum(p, a === 0 || a >= 1 ? 2 : a >= 0.01 ? 4 : 6); } };
 
   window.__charts = [];
   ${chartScript}
