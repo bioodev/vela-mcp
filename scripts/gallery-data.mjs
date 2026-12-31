@@ -71,3 +71,55 @@ export function intraday({ seed, price = 420, sessions = 3, start = 1717421400, 
   }
   return out;
 }
+
+// ── Ayudas para las capturas de dibujos y operaciones ─────────────────────────
+
+/** EMA como `ta.ema` de Pine: semilla con la SMA de las primeras `n` barras. */
+export function ema(values, n) {
+  const a = 2 / (n + 1), out = [];
+  let prev = NaN;
+  values.forEach((v, i) => {
+    if (i < n - 1) { out.push(NaN); return; }
+    prev = Number.isNaN(prev) ? values.slice(i - n + 1, i + 1).reduce((s, x) => s + x, 0) / n : a * v + (1 - a) * prev;
+    out.push(prev);
+  });
+  return out;
+}
+
+/**
+ * Simula una operación desde el cierre de la vela `i`: sale en la primera vela que toca el SL o el TP
+ * (el SL gana si ambos caen en la misma vela), en `exitAt(j)` si devuelve true, o sigue abierta.
+ */
+export function simulate(ohlcv, { side, i, stopLoss, takeProfit, qty, label, exitAt, maxBars = 500 }) {
+  const long = side === 'long';
+  const entry = { time: ohlcv[i].time, price: ohlcv[i].close };
+  for (let j = i + 1; j < Math.min(ohlcv.length, i + 1 + maxBars); j++) {
+    const k = ohlcv[j];
+    const hitSl = stopLoss != null && (long ? k.low <= stopLoss : k.high >= stopLoss);
+    const hitTp = takeProfit != null && (long ? k.high >= takeProfit : k.low <= takeProfit);
+    let price = null;
+    if (hitSl) price = stopLoss;
+    else if (hitTp) price = takeProfit;
+    else if (exitAt?.(j)) price = k.close;
+    if (price != null) return { side, entry, exit: { time: k.time, price: round(price) }, stopLoss, takeProfit, qty, label };
+  }
+  return { side, entry, stopLoss, takeProfit, qty, label };
+}
+
+export const lowest = (ohlcv, from, to) => Math.min(...ohlcv.slice(from, to + 1).map(k => k.low));
+export const highest = (ohlcv, from, to) => Math.max(...ohlcv.slice(from, to + 1).map(k => k.high));
+export const argMin = (ohlcv, from, to) => { let b = from; for (let i = from; i <= to; i++) if (ohlcv[i].low < ohlcv[b].low) b = i; return b; };
+export const argMax = (ohlcv, from, to) => { let b = from; for (let i = from; i <= to; i++) if (ohlcv[i].high > ohlcv[b].high) b = i; return b; };
+
+/** ATR como `ta.atr` de Pine (RMA del True Range). */
+export function atr(ohlcv, n) {
+  const tr = ohlcv.map((k, i) => (i ? Math.max(k.high - k.low, Math.abs(k.high - ohlcv[i - 1].close), Math.abs(k.low - ohlcv[i - 1].close)) : k.high - k.low));
+  const out = [];
+  let prev = NaN;
+  tr.forEach((v, i) => {
+    if (i < n - 1) { out.push(NaN); return; }
+    prev = Number.isNaN(prev) ? tr.slice(i - n + 1, i + 1).reduce((s, x) => s + x, 0) / n : (prev * (n - 1) + v) / n;
+    out.push(prev);
+  });
+  return out;
+}

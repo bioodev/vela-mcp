@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backtest · cruce de EMAs 9 / 21 · SL 1,5 ATR · TP 2R — diario · datos sintéticos</title>
+<script src="https://unpkg.com/lightweight-charts@5.2.0/dist/lightweight-charts.standalone.production.js" integrity="sha384-q1KYLSKHgBnW5tWYGGR8+6YV4/iPy31dILoF2I1OD7XiVUvHEp/TaxIQVmB0j3R2" crossorigin="anonymous"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0b0e14; color: #c9cfda; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; overflow: hidden; }
+  #wrapper { display: flex; flex-direction: column; width: 100vw; width: 100dvw; height: 100vh; height: 100dvh; }
+  .chart-panel { width: 100%; min-height: 0; position: relative; }
+  .chart-panel + .chart-panel { border-top: 1px solid #232a37; }
+  .legend { position: absolute; top: 6px; left: 10px; right: 110px; z-index: 3; pointer-events: none; font-size: 12px; line-height: 1.6; padding: 2px 6px; display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; text-shadow: 0 0 3px #0b0e14, 0 0 6px #0b0e14; }
+  .legend-title { font-weight: 600; opacity: 0.95; }
+  .legend-row { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .legend .sw { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+  .legend .val { opacity: 0.75; font-variant-numeric: tabular-nums; }
+  #header { height: 36px; padding: 0 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #232a37; flex-shrink: 0; }
+  #header .symbol { font-size: 15px; font-weight: 600; }
+  #header .tf { font-size: 13px; opacity: 0.6; }
+  #header .type-badge { font-size: 11px; background: rgba(33,150,243,0.15); color: #2196f3; border-radius: 4px; padding: 2px 6px; }
+  #header .spacer { flex: 1; }
+  #btn-export { display: flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid #232a37; border-radius: 4px; background: transparent; color: #c9cfda; font-size: 12px; cursor: pointer; opacity: 0.7; transition: opacity 0.15s; }
+  #btn-export:hover { opacity: 1; }
+  #btn-export svg { width: 13px; height: 13px; }
+</style>
+</head>
+<body>
+<div id="wrapper">
+  <div id="header">
+    <span class="symbol">Backtest · cruce de EMAs 9 / 21 · SL 1,5 ATR · TP 2R</span>
+    <span class="tf">diario · datos sintéticos</span>
+    
+    <span class="spacer"></span>
+    <button id="btn-export" title="Export as PNG">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M8 2v8M5 7l3 3 3-3M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/>
+      </svg>
+      PNG
+    </button>
+  </div>
+  <div id="main-chart" class="chart-panel" style="flex:1"></div>
+  
+</div>
+<script>
+(function() {
+  // Helper: create a series with type-correct options and optional priceFormat
+  function addTypedSeries(chart, type, color, title, data, priceFormat) {
+    var values = data.filter(function(d) { return d.value != null; });
+    var baseValue = values.length > 0 ? values[Math.floor(values.length / 2)].value : 0;
+    var pf = priceFormat || null;
+    var ser;
+    switch (type) {
+      case 'area':
+        ser = chart.addSeries(LightweightCharts.AreaSeries, {
+          lineColor: color,
+          topColor: fade(color, 0.4),
+          bottomColor: fade(color, 0),
+          lineWidth: 2,
+          title: title,
+        });
+        break;
+      case 'histogram':
+        ser = chart.addSeries(LightweightCharts.HistogramSeries, {
+          color: color,
+          title: title,
+        });
+        break;
+      case 'baseline':
+        ser = chart.addSeries(LightweightCharts.BaselineSeries, {
+          baseValue: { type: 'price', price: baseValue },
+          topLineColor: color,
+          topFillColor1: fade(color, 0.28),
+          topFillColor2: fade(color, 0.05),
+          bottomLineColor: '#ef5350',
+          bottomFillColor1: 'rgba(239,83,80,0.05)',
+          bottomFillColor2: 'rgba(239,83,80,0.28)',
+          title: title,
+        });
+        break;
+      default:
+        ser = chart.addSeries(LightweightCharts.LineSeries, {
+          color: color,
+          lineWidth: 2,
+          title: title,
+        });
+    }
+    if (pf) ser.applyOptions({ priceFormat: pf });
+    return ser;
+  }
+
+  // Color con opacidad multiplicada por k (acepta #rgb, #rrggbb, #rrggbbaa y rgb()/rgba()).
+  function fade(c, k) {
+    var r, g, b, a = 1, m;
+    if ((m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(c))) { var n = parseInt(m[1], 16); r = n >> 16; g = (n >> 8) & 255; b = n & 255; if (m[2]) a = parseInt(m[2], 16) / 255; }
+    else if ((m = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(c))) { r = parseInt(m[1] + m[1], 16); g = parseInt(m[2] + m[2], 16); b = parseInt(m[3] + m[3], 16); }
+    else if ((m = /^rgba?(s*(d+)s*,s*(d+)s*,s*(d+)s*(?:,s*([d.]+)s*)?)$/.exec(c))) { r = +m[1]; g = +m[2]; b = +m[3]; if (m[4] != null) a = +m[4]; }
+    else return c;
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + (+(a * k).toFixed(3)) + ')';
+  }
+
+  window.__charts = [];
+  
+  var ohlcv = [{"time":1704067200,"open":100.16,"high":104.54,"low":99.96,"close":104.08,"volume":1146853},{"time":1704153600,"open":104.02,"high":105.6,"low":101.79,"close":102.62,"volume":723504},{"time":1704240000,"open":103.18,"high":104.65,"low":102.75,"close":103.7,"volume":811921},{"time":1704326400,"open":103.17,"high":105.88,"low":102.92,"close":105.64,"volume":873734},{"time":1704412800,"open":105.54,"high":107.54,"low":104.56,"close":106.41,"volume":852759},{"time":1704499200,"open":105.94,"high":107.4,"low":105.56,"close":107.05,"volume":673858},{"time":1704585600,"open":106.2,"high":107.26,"low":105.84,"close":106.96,"volume":694170},{"time":1704672000,"open":106.92,"high":109.31,"low":106.39,"close":108.88,"volume":647575},{"time":1704758400,"open":108.69,"high":111.18,"low":108.33,"close":110.64,"volume":802814},{"time":1704844800,"open":110.86,"high":112.65,"low":109.34,"close":112.62,"volume":711519},{"time":1704931200,"open":112.96,"high":115.56,"low":112.73,"close":115.01,"volume":665512},{"time":1705017600,"open":114.79,"high":116.34,"low":113.94,"close":114.9,"volume":693187},{"time":1705104000,"open":114.64,"high":116.76,"low":114.48,"close":116.55,"volume":871463},{"time":1705190400,"open":116.38,"high":118.12,"low":116.07,"close":117.53,"volume":577469},{"time":1705276800,"open":118.07,"high":119.01,"low":117.26,"close":118.35,"volume":551764},{"time":1705363200,"open":118.36,"high":122.21,"low":116.45,"close":121.86,"volume":1076761},{"time":1705449600,"open":121.46,"high":122.21,"low":120.79,"close":122.05,"volume":815304},{"time":1705536000,"open":122.36,"high":125.16,"low":122.13,"close":124.54,"volume":786676},{"time":1705622400,"open":123.95,"high":124.33,"low":123.69,"close":124.2,"volume":521214},{"time":1705708800,"open":124.1,"high":125.19,"low":124.09,"close":124.71,"volume":757828},{"time":1705795200,"open":125.01,"high":125.74,"low":124.01,"close":124.02,"volume":829925},{"time":1705881600,"open":123.38,"high":128.7,"low":122.68,"close":127.18,"volume":779960},{"time":1705968000,"open":126.75,"high":127.45,"low":126.06,"close":126.75,"volume":584205},{"time":1706054400,"open":126.5,"high":128.19,"low":125.22,"close":127.9,"volume":871893},{"time":1706140800,"open":128.05,"high":128.49,"low":127.72,"close":128.01,"volume":483762},{"time":1706227200,"open":128.19,"high":128.97,"low":126.83,"close":127.58,"volume":824189},{"time":1706313600,"open":127.63,"high":130.6,"low":127,"close":129.83,"volume":834433},{"time":1706400000,"open":129.34,"high":130.22,"low":128.42,"close":129.69,"volume":487359},{"time":1706486400,"open":128.81,"high":129.64,"low":127.43,"close":128.41,"volume":739772},{"time":1706572800,"open":127.9,"high":131.87,"low":127.26,"close":131.34,"volume":707251},{"time":1706659200,"open":131.31,"high":134.26,"low":129.59,"close":129.79,"volume":810119},{"time":1706745600,"open":129.85,"high":130.66,"low":125.17,"close":126.49,"volume":909937},{"time":1706832000,"open":127.01,"high":127.2,"low":125.57,"close":127.18,"volume":716964},{"time":1706918400,"open":127.4,"high":128.25,"low":122.77,"close":123.13,"volume":903713},{"time":1707004800,"open":123.22,"high":123.7,"low":121.31,"close":122.56,"volume":773590},{"time":1707091200,"open":122.78,"high":122.9,"low":122.02,"close":122.72,"volume":490751},{"time":1707177600,"open":122.08,"high":126.48,"low":121.84,"close":124.85,"volume":748885},{"time":1707264000,"open":124.85,"high":126.12,"low":124.13,"close":125.12,"volume":671127},{"time":1707350400,"open":125.58,"high":126.84,"low":121.58,"close":122.14,"volume":762915},{"time":1707436800,"open":122.27,"high":123.25,"low":119.92,"close":120.17,"volume":943215},{"time":1707523200,"open":120.37,"high":121.84,"low":119.12,"close":119.86,"volume":593445},{"time":1707609600,"open":119.82,"high":121.88,"low":117.82,"close":120.5,"volume":938192},{"time":1707696000,"open":120.08,"high":120.27,"low":117.66,"close":118.13,"volume":1035888},{"time":1707782400,"open":117.41,"high":117.68,"low":114.32,"close":114.51,"volume":856326},{"time":1707868800,"open":114.81,"high":116.35,"low":111.57,"close":112.78,"volume":860875},{"time":1707955200,"open":112.93,"high":113.78,"low":111.32,"close":112.4,"volume":742902},{"time":1708041600,"open":112.27,"high":113.69,"low":110.27,"close":110.74,"volume":1021734},{"time":1708128000,"open":110.39,"high":112.6,"low":109.17,"close":109.92,"volume":530662},{"time":1708214400,"open":110.98,"high":111.4,"low":110.07,"close":110.5,"volume":807037},{"time":1708300800,"open":110.66,"high":110.8,"low":108.5,"close":109.31,"volume":616247},{"time":1708387200,"open":110.72,"high":112.19,"low":109.7,"close":111.72,"volume":689299},{"time":1708473600,"open":111.47,"high":111.51,"low":107.05,"close":107.5,"volume":1099385},{"time":1708560000,"open":107.79,"high":108.28,"low":104.31,"close":104.66,"volume":1276952},{"time":1708646400,"open":104.89,"high":105.76,"low":102.96,"close":103.65,"volume":717562},{"time":1708732800,"open":103.51,"high":103.98,"low":103.06,"close":103.54,"volume":536507},{"time":1708819200,"open":103.34,"high":105.4,"low":103.11,"close":104.9,"volume":914233},{"time":1708905600,"open":103.99,"high":104.19,"low":103.68,"close":104.1,"volume":771465},{"time":1708992000,"open":104.7,"high":105.66,"low":104.37,"close":105.5,"volume":934722},{"time":1709078400,"open":105.21,"high":107.59,"low":104.21,"close":106.4,"volume":796067},{"time":1709164800,"open":106.35,"high":107.37,"low":103.04,"close":104.37,"volume":629146},{"time":1709251200,"open":104.54,"high":105.57,"low":103.66,"close":104.62,"volume":587633},{"time":1709337600,"open":105.21,"high":108.72,"low":104.18,"close":107.62,"volume":627073},{"time":1709424000,"open":107.35,"high":109.79,"low":106.71,"close":109.52,"volume":743278},{"time":1709510400,"open":109.01,"high":109.41,"low":108.41,"close":108.56,"volume":790922},{"time":1709596800,"open":108.61,"high":108.91,"low":108.13,"close":108.44,"volume":789824},{"time":1709683200,"open":108.25,"high":108.77,"low":104.83,"close":107.54,"volume":820089},{"time":1709769600,"open":107.75,"high":108.32,"low":107.64,"close":108.08,"volume":749394},{"time":1709856000,"open":107.96,"high":110.66,"low":107.65,"close":110.35,"volume":874948},{"time":1709942400,"open":109.86,"high":110.75,"low":109.8,"close":110.44,"volume":736993},{"time":1710028800,"open":110.42,"high":111.41,"low":108.84,"close":111.03,"volume":769305},{"time":1710115200,"open":110.7,"high":114.35,"low":110.41,"close":112.83,"volume":705903},{"time":1710201600,"open":113.37,"high":114.84,"low":112.91,"close":114.04,"volume":696619},{"time":1710288000,"open":114.63,"high":115.21,"low":113.28,"close":114.98,"volume":732479},{"time":1710374400,"open":114.87,"high":117.12,"low":113.74,"close":116.14,"volume":558583},{"time":1710460800,"open":116.57,"high":119.75,"low":115.2,"close":119.27,"volume":1014610},{"time":1710547200,"open":119.4,"high":121.07,"low":119.19,"close":120.81,"volume":800889},{"time":1710633600,"open":120.35,"high":121.67,"low":118.55,"close":120.37,"volume":514086},{"time":1710720000,"open":119.82,"high":123.5,"low":119.19,"close":122.53,"volume":607109},{"time":1710806400,"open":122.73,"high":123.69,"low":121.18,"close":122.93,"volume":633682},{"time":1710892800,"open":122.82,"high":126.01,"low":122.48,"close":124.1,"volume":746119},{"time":1710979200,"open":123.64,"high":124.38,"low":122.58,"close":123.15,"volume":801030},{"time":1711065600,"open":123.91,"high":125.1,"low":123.91,"close":124.18,"volume":539130},{"time":1711152000,"open":124.59,"high":125.06,"low":121.36,"close":122.38,"volume":784077},{"time":1711238400,"open":122.68,"high":125.71,"low":119.53,"close":124.84,"volume":835828},{"time":1711324800,"open":124.75,"high":127.66,"low":123.69,"close":127.64,"volume":717904},{"time":1711411200,"open":127.93,"high":129.1,"low":124.68,"close":125.98,"volume":628857},{"time":1711497600,"open":125.98,"high":127.51,"low":123.6,"close":123.71,"volume":576067},{"time":1711584000,"open":123.93,"high":125.56,"low":121.74,"close":123.12,"volume":864188},{"time":1711670400,"open":123.34,"high":125.55,"low":120.69,"close":121.16,"volume":1037489},{"time":1711756800,"open":121.13,"high":121.21,"low":119.34,"close":120.62,"volume":707954},{"time":1711843200,"open":119.99,"high":122.03,"low":119.05,"close":119.99,"volume":591048},{"time":1711929600,"open":120.39,"high":120.7,"low":117.04,"close":117.13,"volume":1184180},{"time":1712016000,"open":117.32,"high":117.72,"low":113.68,"close":114.23,"volume":921961},{"time":1712102400,"open":113.92,"high":115.15,"low":113.65,"close":113.76,"volume":699169},{"time":1712188800,"open":113.36,"high":113.6,"low":109.81,"close":111.23,"volume":1013504},{"time":1712275200,"open":111.8,"high":112.1,"low":111.42,"close":111.87,"volume":736139},{"time":1712361600,"open":111.25,"high":111.33,"low":110.31,"close":111.31,"volume":516390},{"time":1712448000,"open":111.39,"high":112.04,"low":108.16,"close":108.99,"volume":840598},{"time":1712534400,"open":109.13,"high":109.14,"low":105.3,"close":105.67,"volume":927204},{"time":1712620800,"open":105.92,"high":108.26,"low":105.72,"close":106.84,"volume":666054},{"time":1712707200,"open":106.69,"high":108.06,"low":106.27,"close":107.44,"volume":788124},{"time":1712793600,"open":106.99,"high":107.07,"low":104.85,"close":105.37,"volume":907958},{"time":1712880000,"open":105.44,"high":105.76,"low":104.76,"close":105.29,"volume":638521},{"time":1712966400,"open":105.43,"high":107.27,"low":104.66,"close":105.99,"volume":628224},{"time":1713052800,"open":106.18,"high":106.53,"low":105.12,"close":105.94,"volume":867080},{"time":1713139200,"open":105.89,"high":106.38,"low":102.28,"close":103.21,"volume":776610},{"time":1713225600,"open":103.38,"high":103.89,"low":102.18,"close":102.27,"volume":871604},{"time":1713312000,"open":101.72,"high":103.26,"low":99.99,"close":100.51,"volume":688569},{"time":1713398400,"open":100.06,"high":101.27,"low":97.17,"close":97.57,"volume":1019048},{"time":1713484800,"open":97.19,"high":97.89,"low":95.27,"close":95.65,"volume":911787},{"time":1713571200,"open":95.54,"high":96.84,"low":94.76,"close":96.49,"volume":963012},{"time":1713657600,"open":96.13,"high":97.77,"low":96.04,"close":97.18,"volume":931562},{"time":1713744000,"open":97.14,"high":98.65,"low":96.65,"close":98.24,"volume":638189},{"time":1713830400,"open":97.56,"high":99.32,"low":96.21,"close":97.19,"volume":870809},{"time":1713916800,"open":97.19,"high":97.39,"low":96.57,"close":96.81,"volume":536445},{"time":1714003200,"open":96.25,"high":97.95,"low":96,"close":96.72,"volume":538255},{"time":1714089600,"open":96.85,"high":102.25,"low":96.68,"close":100.14,"volume":1040857},{"time":1714176000,"open":99.38,"high":100.28,"low":98.85,"close":100.26,"volume":503442},{"time":1714262400,"open":100.38,"high":101.97,"low":100.07,"close":101.29,"volume":845014},{"time":1714348800,"open":101.47,"high":102.41,"low":100.65,"close":100.8,"volume":792752},{"time":1714435200,"open":100.69,"high":101.28,"low":100,"close":101.21,"volume":547643},{"time":1714521600,"open":101.39,"high":101.62,"low":100.62,"close":100.98,"volume":766776},{"time":1714608000,"open":100.94,"high":102.87,"low":100.63,"close":102.31,"volume":956738},{"time":1714694400,"open":102.42,"high":103.92,"low":101.09,"close":103.45,"volume":505502},{"time":1714780800,"open":103.25,"high":104.79,"low":102.86,"close":104.73,"volume":928792},{"time":1714867200,"open":105.13,"high":105.33,"low":104.18,"close":104.6,"volume":474105},{"time":1714953600,"open":104.79,"high":108.69,"low":102.88,"close":107.65,"volume":691523},{"time":1715040000,"open":107.84,"high":111.14,"low":107.79,"close":110.3,"volume":962293},{"time":1715126400,"open":110.03,"high":110.96,"low":109.27,"close":110.6,"volume":663110},{"time":1715212800,"open":110.86,"high":111.65,"low":110.03,"close":110.87,"volume":598201},{"time":1715299200,"open":111.41,"high":112.83,"low":110.6,"close":110.79,"volume":522111},{"time":1715385600,"open":110.57,"high":113.45,"low":110.39,"close":112.32,"volume":943682},{"time":1715472000,"open":112.41,"high":116.8,"low":110.58,"close":116.51,"volume":815968},{"time":1715558400,"open":116.87,"high":116.9,"low":115.63,"close":115.74,"volume":718595},{"time":1715644800,"open":115.88,"high":119.22,"low":113.94,"close":118.25,"volume":838423},{"time":1715731200,"open":118.24,"high":121.36,"low":118.01,"close":120.13,"volume":665503},{"time":1715817600,"open":119.71,"high":121.01,"low":118.42,"close":120.43,"volume":524302},{"time":1715904000,"open":120.03,"high":122.88,"low":119.45,"close":121.41,"volume":814588},{"time":1715990400,"open":121.8,"high":122.94,"low":119.36,"close":120.77,"volume":643692},{"time":1716076800,"open":121.35,"high":121.84,"low":120.39,"close":120.46,"volume":473904},{"time":1716163200,"open":120.02,"high":121.06,"low":119.09,"close":120.65,"volume":616049},{"time":1716249600,"open":120.33,"high":120.84,"low":118.06,"close":118.29,"volume":817287},{"time":1716336000,"open":117.56,"high":118.51,"low":116.49,"close":116.59,"volume":808399},{"time":1716422400,"open":116.48,"high":118.58,"low":116.05,"close":118.48,"volume":839589},{"time":1716508800,"open":117.47,"high":118.86,"low":116.38,"close":117.53,"volume":535223},{"time":1716595200,"open":116.39,"high":117.31,"low":114.92,"close":115.34,"volume":759626},{"time":1716681600,"open":114.72,"high":115,"low":113.93,"close":114.85,"volume":743760},{"time":1716768000,"open":114.64,"high":114.93,"low":110.87,"close":112.55,"volume":881819},{"time":1716854400,"open":112.51,"high":113.87,"low":112.32,"close":113.79,"volume":715022},{"time":1716940800,"open":113.48,"high":113.82,"low":111.05,"close":111.65,"volume":706024},{"time":1717027200,"open":111.1,"high":111.45,"low":110.34,"close":110.37,"volume":756277},{"time":1717113600,"open":110.06,"high":110.77,"low":108.78,"close":110.06,"volume":478114},{"time":1717200000,"open":110.17,"high":113.16,"low":110.15,"close":111.9,"volume":993306},{"time":1717286400,"open":112.78,"high":112.9,"low":112.19,"close":112.5,"volume":503677},{"time":1717372800,"open":112.36,"high":113.86,"low":110.94,"close":113.1,"volume":764948},{"time":1717459200,"open":113.22,"high":115.66,"low":112.61,"close":115.34,"volume":1151307},{"time":1717545600,"open":115.04,"high":115.24,"low":113.1,"close":113.12,"volume":903241},{"time":1717632000,"open":112.58,"high":112.92,"low":112.08,"close":112.64,"volume":586063},{"time":1717718400,"open":112.21,"high":112.93,"low":110.92,"close":112.03,"volume":562197},{"time":1717804800,"open":111.76,"high":113.14,"low":110.23,"close":110.24,"volume":748608},{"time":1717891200,"open":110.2,"high":111.04,"low":108.66,"close":109.57,"volume":541000},{"time":1717977600,"open":109.4,"high":109.93,"low":109.22,"close":109.88,"volume":520173},{"time":1718064000,"open":109.48,"high":110.22,"low":108.62,"close":109.08,"volume":660055},{"time":1718150400,"open":109.45,"high":110.29,"low":107.93,"close":108.44,"volume":836173},{"time":1718236800,"open":107.72,"high":107.98,"low":104.85,"close":105.74,"volume":1042191},{"time":1718323200,"open":105.59,"high":106.11,"low":104.91,"close":105.45,"volume":776631},{"time":1718409600,"open":106.11,"high":108.49,"low":105.1,"close":108.23,"volume":1003892},{"time":1718496000,"open":108.8,"high":109.97,"low":108.07,"close":109.77,"volume":623406},{"time":1718582400,"open":110.09,"high":110.99,"low":109.43,"close":110.75,"volume":684502},{"time":1718668800,"open":110.69,"high":112.14,"low":109.4,"close":111.49,"volume":565235},{"time":1718755200,"open":111.92,"high":113.03,"low":111.46,"close":111.6,"volume":808010},{"time":1718841600,"open":111.47,"high":115,"low":110.94,"close":114.87,"volume":767526},{"time":1718928000,"open":115.08,"high":116.48,"low":114.35,"close":116.38,"volume":732228},{"time":1719014400,"open":116.35,"high":117.16,"low":114.56,"close":115.13,"volume":528814},{"time":1719100800,"open":115.46,"high":118.28,"low":114.55,"close":117.39,"volume":1002222},{"time":1719187200,"open":116.91,"high":117.07,"low":114.52,"close":115.53,"volume":625578},{"time":1719273600,"open":115.02,"high":119.09,"low":114.9,"close":118.29,"volume":1008164},{"time":1719360000,"open":118.51,"high":120.18,"low":118.24,"close":119.67,"volume":719000},{"time":1719446400,"open":119.18,"high":123.56,"low":118.18,"close":122.54,"volume":799889},{"time":1719532800,"open":122.34,"high":122.51,"low":121.81,"close":122.02,"volume":635046},{"time":1719619200,"open":122.13,"high":126.04,"low":121.85,"close":125.13,"volume":686327},{"time":1719705600,"open":125.68,"high":128.53,"low":125.29,"close":127.48,"volume":747990},{"time":1719792000,"open":128.03,"high":129.39,"low":127.44,"close":128.74,"volume":770403},{"time":1719878400,"open":128.37,"high":128.89,"low":127,"close":128.23,"volume":778627},{"time":1719964800,"open":128.25,"high":130.68,"low":126.7,"close":129.93,"volume":697170},{"time":1720051200,"open":130.69,"high":132.99,"low":129.72,"close":132.53,"volume":549344},{"time":1720137600,"open":133.09,"high":136.47,"low":132.57,"close":134.69,"volume":689764},{"time":1720224000,"open":134.93,"high":136.22,"low":134.4,"close":136.08,"volume":522889},{"time":1720310400,"open":136.34,"high":140.55,"low":135.25,"close":140.18,"volume":888742},{"time":1720396800,"open":140.32,"high":141.59,"low":139.75,"close":141.32,"volume":600319},{"time":1720483200,"open":141.18,"high":145.3,"low":138.81,"close":143,"volume":774378},{"time":1720569600,"open":142.33,"high":146.2,"low":141.81,"close":143.82,"volume":546246},{"time":1720656000,"open":144.53,"high":145.6,"low":144.05,"close":145.53,"volume":824418},{"time":1720742400,"open":146.48,"high":146.76,"low":144.84,"close":146.64,"volume":441768},{"time":1720828800,"open":146.22,"high":146.96,"low":143.63,"close":144.86,"volume":788672}];
+  var times = ohlcv.map(function(c) { return c.time; }).concat([]);
+  var overlaySeries = [{"id":"p0","name":"EMA 9","data":[104.08,103.78800000000001,103.77040000000002,104.14432000000002,104.59745600000002,105.08796480000002,105.46237184000002,106.14589747200002,107.04471797760002,108.15977438208002,109.52981950566402,110.60385560453123,111.793084483625,112.9404675869,114.02237406952001,115.58989925561602,116.88191940449282,118.41353552359426,119.57082841887542,120.59866273510033,121.28293018808027,122.46234415046423,123.31987532037138,124.23590025629711,124.9907202050377,125.50857616403017,126.37286093122415,127.03628874497933,127.31103099598347,128.11682479678677,128.4514598374294,128.05916786994354,127.88333429595484,126.93266743676388,126.05813394941111,125.3905071595289,125.28240572762311,125.2499245820985,124.62793966567881,123.73635173254306,122.96108138603446,122.46886510882757,121.60109208706207,120.18287366964967,118.70229893571974,117.4418391485758,116.10147131886063,114.86517705508851,113.99214164407081,113.05571331525667,112.78857065220535,111.73085652176428,110.31668521741143,108.98334817392916,107.89467853914333,107.29574283131467,106.65659426505175,106.4252754120414,106.42022032963312,106.01017626370651,105.73214101096522,106.10971280877219,106.79177024701775,107.14541619761421,107.40433295809137,107.4314663664731,107.56117309317848,108.1189384745428,108.58315077963425,109.0725206237074,109.82401649896593,110.66721319917276,111.52977055933823,112.4518164474706,113.81545315797649,115.21436252638121,116.24549002110497,117.50239201688399,118.5879136135072,119.69033089080577,120.38226471264463,121.14181177011571,121.38944941609257,122.07955953287407,123.19164762629927,123.74931810103942,123.74145448083155,123.61716358466524,123.12573086773219,122.62458469418576,122.09766775534861,121.10413420427889,119.72930736342312,118.53544589073852,117.07435671259083,116.03348537007267,115.08878829605814,113.86903063684652,112.22922450947722,111.15137960758179,110.40910368606544,109.40128294885236,108.5790263590819,108.06122108726552,107.63697686981243,106.75158149584995,105.85526519667997,104.78621215734398,103.3429697258752,101.80437578070016,100.74150062456013,100.02920049964811,99.6713603997185,99.1750883197748,98.70207065581985,98.30565652465589,98.67252521972472,98.99002017577979,99.45001614062383,99.72001291249907,100.01801032999927,100.21040826399943,100.63032661119955,101.19426128895964,101.90140903116772,102.44112722493418,103.48290177994735,104.84632142395789,105.99705713916632,106.97164571133307,107.73531656906646,108.65225325525317,110.22380260420255,111.32704208336204,112.71163366668965,114.19530693335172,115.44224554668138,116.6357964373451,117.46263714987609,118.06210971990087,118.57968777592072,118.52175022073658,118.13540017658927,118.20432014127142,118.06945611301714,117.52356489041371,116.98885191233097,116.10108152986479,115.63886522389183,114.84109217911346,113.94687374329077,113.16949899463262,112.91559919570611,112.83247935656489,112.88598348525193,113.37678678820154,113.32542943056123,113.188343544449,112.95667483555921,112.41333986844738,111.84467189475791,111.45173751580633,110.97739001264507,110.46991201011606,109.52392960809286,108.70914368647429,108.61331494917944,108.84465195934357,109.22572156747486,109.6785772539799,110.06286180318392,111.02428944254714,112.09543155403772,112.70234524323017,113.63987619458413,114.0179009556673,114.87232076453385,115.83185661162709,117.17348528930168,118.14278823144134,119.54023058515308,121.12818446812247,122.65054757449799,123.7664380595984,124.99915044767873,126.505320358143,128.1422562865144,129.72980502921152,131.81984402336923,133.7198752186954,135.57590017495633,137.2247201399651,138.88577611197206,140.43662088957765,141.32129671166214],"type":"line","color":"#ffb300","style":"line","lineWidth":2},{"id":"p1","name":"EMA 21","data":[104.08,103.94727272727272,103.92479338842973,104.08072126220885,104.29247387473532,104.5431580679412,104.76287097085563,105.13715542805056,105.63741402550052,106.27219456863683,107.06654051694257,107.77867319722051,108.57606654292773,109.39006049357067,110.20460044870062,111.26418222609146,112.2447111146286,113.36246464966237,114.3476951360567,115.28972285096064,116.08338440996422,117.09216764542202,117.97015240492911,118.87286582266282,119.70351438423893,120.41955853112628,121.2750532101148,122.04004837283165,122.61913488439241,123.41194080399309,123.99176436726644,124.21887669751494,124.48806972501359,124.36460884092143,124.20055349174676,124.06595771976978,124.1372342906998,124.2265766279089,124.03688784355354,123.68535258504868,123.33759325913515,123.0796302355774,122.62966385052489,121.89151259138626,121.0631932648966,120.27563024081509,119.40875476437735,118.5461406948885,117.81467335898955,117.04152123544505,116.5577465776773,115.73431507061574,114.72755915510521,113.72050832282291,112.79500756620263,112.07727960563875,111.3520723687625,110.8200657897841,110.41824162707644,109.8684014791604,109.39127407196399,109.2302491563309,109.256590142119,109.19326376556272,109.12478524142065,108.98071385583695,108.8988307780336,109.03075525275781,109.15886841159802,109.32897128327093,109.64724662115538,110.04658783741398,110.49507985219452,111.00825441108593,111.7593221918963,112.58211108354209,113.29010098503825,114.13009180458023,114.93008345870929,115.76371223519025,116.43519294108205,117.13926631007459,117.61569664552235,118.2724514959294,119.12404681448128,119.74731528589207,120.10755935081097,120.38141759164633,120.45219781058756,120.4674525550796,120.4240477773451,120.12458888849554,119.58871717135958,119.05883379214507,118.34712162922278,117.75829239020253,117.1720839910932,116.42825817372109,115.4502347033828,114.66748609398437,114.01044190362215,113.22494718511105,112.50358835010096,111.91144395463724,111.36858541330656,110.6268958302787,109.86717802752608,109.01652547956917,107.97593225415379,106.85539295832163,105.9130845075651,105.1191677341501,104.49378884922736,103.82980804475213,103.19164367704738,102.60331243367943,102.37937493970858,102.18670449064416,102.1051859005856,101.98653263689599,101.91593876081453,101.8308534189223,101.87441219902027,102.01764745365479,102.26422495786798,102.47656814351635,102.9468801304694,103.615345573154,104.25031415741273,104.85210377946612,105.39191252678738,106.02173866071578,106.97521696428707,107.77201542207915,108.72455947461741,109.76141770419764,110.73128882199785,111.70208074727077,112.52643704297343,113.24767003906675,113.92060912642431,114.31782647856755,114.52438770778868,114.88398882526242,115.12453529569311,115.14412299608463,115.11738454189512,114.88398594717738,114.78453267925215,114.4995751629565,114.12415923905137,113.75469021731942,113.58608201574492,113.48734728704083,113.45213389730985,113.62375808846349,113.57796189860316,113.49269263509377,113.35972057735798,113.07610961577997,112.7573723779818,112.49579307089253,112.18526642808412,111.84478766189466,111.28980696535878,110.75891542305344,110.52901402095767,110.46001274632516,110.48637522393196,110.57761383993814,110.67055803630738,111.05232548755215,111.53665953413831,111.86332684921665,112.36575168110603,112.6534106191873,113.16582783562481,113.75711621420436,114.55556019473123,115.23414563157384,116.1337687559762,117.16524432361473,118.21749483964975,119.12772258149977,120.10974780136343,121.23886163760311,122.46169239782101,123.69972036165547,125.19792760150497,126.6635705468227,128.14870049711152,129.5733640882832,131.02396735298473,132.44360668453157,133.57236971321052],"type":"line","color":"#ab47bc","style":"line","lineWidth":2}];
+  var panel1Series = [];
+  var panel2Series = [];
+  var visuals = {"legend":{"overlay":"EMA 9 / 21"},"fills":[],"markers":[{"pane":"overlay","items":[{"i":40,"shape":"arrowDown","position":"aboveBar","color":"#ef5350"},{"i":46,"shape":"arrowUp","position":"belowBar","color":"#26a69a"},{"i":70,"shape":"arrowUp","position":"belowBar","color":"#26a69a"},{"i":75,"shape":"arrowDown","position":"aboveBar","color":"#26a69a"},{"i":93,"shape":"arrowDown","position":"aboveBar","color":"#ef5350"},{"i":105,"shape":"arrowUp","position":"belowBar","color":"#26a69a"},{"i":126,"shape":"arrowUp","position":"belowBar","color":"#26a69a"},{"i":132,"shape":"arrowDown","position":"aboveBar","color":"#26a69a"},{"i":150,"shape":"arrowDown","position":"aboveBar","color":"#ef5350"},{"i":155,"shape":"arrowUp","position":"belowBar","color":"#ef5350"},{"i":172,"shape":"arrowUp","position":"belowBar","color":"#26a69a"},{"i":178,"shape":"arrowDown","position":"aboveBar","color":"#26a69a"}]}],"backgrounds":[]};
+  var BORDER = "#232a37";
+
+  var chartOptions = {
+    autoSize: true,
+    layout: { background: { type: 'solid', color: "#0b0e14" }, textColor: "#c9cfda" },
+    grid: { vertLines: { color: "#141923" }, horzLines: { color: "#141923" } },
+    crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+    leftPriceScale: { visible: false },
+    rightPriceScale: { borderColor: BORDER, mode: 0, minimumWidth: 80 },
+    timeScale: { borderColor: BORDER, timeVisible: true, rightOffset: 5 },
+  };
+
+  var mainChart = LightweightCharts.createChart(document.getElementById('main-chart'), chartOptions);
+  window.__charts.push(mainChart);
+
+  var LINE_STYLE = { solid: 0, dotted: 1, dashed: 2 };
+
+  // Serie alineada a times: el warm-up (NaN/null) se emite como whitespace ({ time })
+  // para que todos los paneles tengan los mismos índices lógicos y el scroll quede sincronizado.
+  // En líneas, LWC pinta cada tramo con el color de su punto inicial y une los huecos: el punto
+  // anterior a un hueco se vuelve transparente (corta la línea, como plot.style_linebr) y el color
+  // por barra se toma de la barra siguiente (en Pine el color de la barra i es el del tramo que llega a i).
+  function plotAligned(chart, s, legend) {
+    var segmented = (s.type || 'line') === 'line' && s.style !== 'circles';
+    var colorKey = s.type === 'area' ? 'lineColor' : 'color';
+    var n = s.data.length;
+    var mapped = times.map(function(t, i) {
+      var v = s.data[i];
+      if (v == null || isNaN(v)) return { time: t };
+      var point = { time: t, value: v };
+      var col = s.colors ? s.colors[i] : null;
+      if (segmented) {
+        var nx = s.data[i + 1];
+        if (i + 1 < n && (nx == null || isNaN(nx))) col = 'rgba(0,0,0,0)';
+        else if (s.colors && i + 1 < n && s.colors[i + 1]) col = s.colors[i + 1];
+      }
+      if (col) point[colorKey] = col;
+      return point;
+    });
+    var lastV = s.data[ohlcv.length - 1];
+    var hasLast = lastV != null && !isNaN(lastV);
+    var ser;
+    if (s.style || s.lineWidth || s.lineStyle || s.histBase) {
+      var common = { title: '', priceLineVisible: false, lastValueVisible: hasLast };
+      var lw = s.lineWidth || 1;
+      if (s.type === 'histogram') {
+        ser = chart.addSeries(LightweightCharts.HistogramSeries, Object.assign(common, { color: s.color, base: s.histBase || 0 }));
+      } else if (s.type === 'area') {
+        ser = chart.addSeries(LightweightCharts.AreaSeries, Object.assign(common, { lineColor: s.color, topColor: fade(s.color, 0.35), bottomColor: fade(s.color, 0), lineWidth: lw }));
+      } else {
+        var dots = s.style === 'circles';
+        ser = chart.addSeries(LightweightCharts.LineSeries, Object.assign(common, {
+          color: s.color, lineWidth: lw, lineStyle: LINE_STYLE[s.lineStyle] || 0,
+          lineType: s.style === 'stepline' ? 1 : 0, lineVisible: !dots,
+          pointMarkersVisible: dots, pointMarkersRadius: dots ? Math.max(1.5, lw + 0.5) : undefined,
+          crosshairMarkerVisible: !dots,
+        }));
+      }
+    } else {
+      ser = addTypedSeries(chart, s.type, s.color, '', mapped);
+      ser.applyOptions({ priceLineVisible: false, lastValueVisible: hasLast });
+    }
+    ser.setData(mapped);
+    (s.priceLines || []).forEach(function(pl) {
+      ser.createPriceLine({ price: pl.price, color: pl.color || BORDER, lineWidth: pl.lineWidth || 1, lineStyle: LINE_STYLE[pl.lineStyle || 'dashed'], axisLabelVisible: true, title: pl.title || '' });
+    });
+    if (s.id) seriesById[s.id] = ser;
+    if (legend) legend.add(s.name, s.colors ? null : s.color, ser, s);
+    return ser;
+  }
+  var seriesById = {};
+
+  // ── Relleno entre dos curvas (fill) y fondo por barra (bgcolor): series personalizadas ──
+  function BandView() { this._data = null; }
+  BandView.prototype.renderer = function() { var self = this; return { draw: function(target, toY) { drawBand(self._data, target, toY); } }; };
+  BandView.prototype.update = function(data) { this._data = data; };
+  BandView.prototype.priceValueBuilder = function(row) { return [row.lo, row.hi, row.hi]; };
+  BandView.prototype.isWhitespace = function(row) { return row.hi == null || row.lo == null; };
+  BandView.prototype.defaultOptions = function() { return { color: 'rgba(0,0,0,0)' }; };
+  // Cada tramo entre dos barras contiguas se pinta con el color de la barra izquierda;
+  // los tramos consecutivos del mismo color forman un solo polígono (sin costuras).
+  function drawBand(data, target, toY) {
+    if (!data || !data.visibleRange) return;
+    target.useBitmapCoordinateSpace(function(scope) {
+      var ctx = scope.context, hr = scope.horizontalPixelRatio, vr = scope.verticalPixelRatio;
+      var bars = data.bars, last = Math.min(bars.length - 1, data.visibleRange.to + 1);
+      var i = Math.max(0, data.visibleRange.from - 1);
+      while (i < last) {
+        var a = bars[i];
+        if (bars[i + 1].time !== a.time + 1) { i++; continue; }
+        var color = a.originalData.c, pts = [a], j = i + 1;
+        pts.push(bars[j]);
+        while (j < last && bars[j + 1].time === bars[j].time + 1 && bars[j].originalData.c === color) { j++; pts.push(bars[j]); }
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        pts.forEach(function(p, k) { var x = p.x * hr, y = toY(p.originalData.hi) * vr; if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+        for (var k = pts.length - 1; k >= 0; k--) ctx.lineTo(pts[k].x * hr, toY(pts[k].originalData.lo) * vr);
+        ctx.closePath();
+        ctx.fill();
+        i = j;
+      }
+    });
+  }
+  function addFill(chart, f) {
+    var ser = chart.addCustomSeries(new BandView(), { priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+    ser.setData(times.map(function(t, i) {
+      var a = f.upper[i], b = f.lower[i];
+      if (a == null || b == null || isNaN(a) || isNaN(b) || !f.colors[i]) return { time: t };
+      return { time: t, hi: Math.max(a, b), lo: Math.min(a, b), c: f.colors[i] };
+    }));
+  }
+
+  function BgView() { this._data = null; }
+  BgView.prototype.renderer = function() { var self = this; return { draw: function(target) { drawBg(self._data, target); } }; };
+  BgView.prototype.update = function(data) { this._data = data; };
+  BgView.prototype.priceValueBuilder = function() { return [0]; };
+  BgView.prototype.isWhitespace = function(row) { return !row.c; };
+  BgView.prototype.defaultOptions = function() { return { color: 'rgba(0,0,0,0)' }; };
+  function drawBg(data, target) {
+    if (!data || !data.visibleRange) return;
+    target.useBitmapCoordinateSpace(function(scope) {
+      var ctx = scope.context, hr = scope.horizontalPixelRatio, h = scope.bitmapSize.height, w = data.barSpacing * hr;
+      for (var i = data.visibleRange.from; i < data.visibleRange.to; i++) {
+        var b = data.bars[i]; if (!b) continue;
+        ctx.fillStyle = b.originalData.c;
+        ctx.fillRect(Math.round(b.x * hr - w / 2), 0, Math.ceil(w), h);
+      }
+    });
+  }
+  function addBackground(chart, bgItem) {
+    var ser = chart.addCustomSeries(new BgView(), { priceScaleId: 'vela-bg', priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+    chart.priceScale('vela-bg').applyOptions({ visible: false, scaleMargins: { top: 0, bottom: 0 } });
+    ser.setData(times.map(function(t, i) { return bgItem.colors[i] ? { time: t, c: bgItem.colors[i] } : { time: t }; }));
+  }
+
+  function addMarkers(pane, defaultSeries) {
+    var groups = {};
+    (visuals.markers || []).filter(function(m) { return m.pane === pane; }).forEach(function(m) {
+      var key = m.seriesId && seriesById[m.seriesId] ? m.seriesId : '__default';
+      groups[key] = (groups[key] || []).concat(m.items);
+    });
+    Object.keys(groups).forEach(function(key) {
+      var target = key === '__default' ? defaultSeries : seriesById[key];
+      if (!target) return;
+      var items = groups[key].slice().sort(function(a, b) { return a.i - b.i; }).map(function(m) {
+        var out = { time: times[m.i], position: m.position, shape: m.shape, color: m.color, size: m.size || 1 };
+        if (m.text) out.text = m.text;
+        if (m.price != null) out.price = m.price;
+        return out;
+      });
+      LightweightCharts.createSeriesMarkers(target, items);
+    });
+  }
+
+  // ── Leyenda por panel (título del indicador + series con su valor bajo el cursor) ──
+  function Legend(containerId, chart, title) {
+    var box = document.createElement('div');
+    box.className = 'legend';
+    if (title) { var t = document.createElement('div'); t.className = 'legend-title'; t.textContent = title; box.appendChild(t); }
+    var items = [];
+    var el = document.getElementById(containerId);
+    this.add = function(name, color, ser, s) {
+      var row = document.createElement('div'); row.className = 'legend-row';
+      var sw = document.createElement('span'); sw.className = 'sw';
+      sw.style.background = color || (s.colors && s.colors.filter(Boolean).slice(-1)[0]) || BORDER;
+      var nm = document.createElement('span'); nm.textContent = name;
+      var val = document.createElement('span'); val.className = 'val';
+      row.appendChild(sw); row.appendChild(nm); row.appendChild(val); box.appendChild(row);
+      items.push({ ser: ser, val: val, sw: sw, s: s });
+    };
+    function fmt(v) { return v == null || isNaN(v) ? '' : Math.abs(v) >= 1000 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(2) : v.toFixed(4); }
+    // Sin cursor: valor de la última vela (vacío si la serie es na ahí).
+    function show(param) {
+      items.forEach(function(it) {
+        var d = param && param.seriesData ? param.seriesData.get(it.ser) : null;
+        var v = d ? d.value : it.s.data[ohlcv.length - 1];
+        it.val.textContent = fmt(v);
+        var c = it.s.colors ? it.s.colors[d ? times.indexOf(param.time) : ohlcv.length - 1] : null;
+        if (c && c !== 'rgba(0,0,0,0)') it.sw.style.background = c;
+      });
+    }
+    this.mount = function() {
+      if (!title && !items.length) return;
+      el.appendChild(box);
+      show(null);
+      chart.subscribeCrosshairMove(function(param) { show(param && param.time !== undefined ? param : null); });
+    };
+  }
+
+  var UP = "#26a69a";
+  var DOWN = "#ef5350";
+  var legendMain = new Legend('main-chart', mainChart, (visuals.legend || {}).overlay);
+
+  (visuals.backgrounds || []).filter(function(b) { return b.pane === 'overlay'; }).forEach(function(b) { addBackground(mainChart, b); });
+  (visuals.fills || []).filter(function(f) { return f.pane === 'overlay'; }).forEach(function(f) { addFill(mainChart, f); });
+
+  var whitespace = times.slice(ohlcv.length).map(function(t) { return { time: t }; });
+  var candles = ohlcv;
+  if (visuals.barColors) {
+    candles = ohlcv.map(function(c, i) { var col = visuals.barColors[i]; return col ? Object.assign({}, c, { color: col, borderColor: col, wickColor: col }) : c; });
+  }
+  var priceSeries;
+  var candleType = "candlestick";
+  if (candleType === 'bar') {
+    priceSeries = mainChart.addSeries(LightweightCharts.BarSeries, { upColor: UP, downColor: DOWN });
+    priceSeries.setData(candles.concat(whitespace));
+  } else if (candleType === 'line') {
+    priceSeries = mainChart.addSeries(LightweightCharts.LineSeries, { color: UP });
+    priceSeries.setData(ohlcv.map(function(c) { return { time: c.time, value: c.close }; }).concat(whitespace));
+  } else if (candleType === 'area') {
+    priceSeries = mainChart.addSeries(LightweightCharts.AreaSeries, { lineColor: UP, topColor: fade(UP, 0.4), bottomColor: fade(UP, 0) });
+    priceSeries.setData(ohlcv.map(function(c) { return { time: c.time, value: c.close }; }).concat(whitespace));
+  } else if (candleType === 'baseline') {
+    priceSeries = mainChart.addSeries(LightweightCharts.BaselineSeries, { baseValue: { type: 'price', price: ohlcv[0].close } });
+    priceSeries.setData(ohlcv.map(function(c) { return { time: c.time, value: c.close }; }).concat(whitespace));
+  } else {
+    priceSeries = mainChart.addSeries(LightweightCharts.CandlestickSeries, { upColor: UP, downColor: DOWN, borderUpColor: UP, borderDownColor: DOWN, wickUpColor: UP, wickDownColor: DOWN });
+    priceSeries.setData(candles.concat(whitespace));
+  }
+
+  
+
+  overlaySeries.forEach(function(s) { plotAligned(mainChart, s, legendMain); });
+  addMarkers('overlay', priceSeries);
+  
+  var VELA_FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+  function vDash(ctx, style, w) {
+    if (style === 'dashed') ctx.setLineDash([5 * Math.max(1, w * 0.8), 4 * Math.max(1, w * 0.8)]);
+    else if (style === 'dotted') ctx.setLineDash([Math.max(1, w), 2.5 * Math.max(1, w)]);
+    else ctx.setLineDash([]);
+  }
+  // Texto oscuro o claro según la luminancia del fondo (el canvas normaliza cualquier color CSS).
+  function vTextOn(ctx, color) {
+    ctx.fillStyle = '#000000'; ctx.fillStyle = color;
+    var c = String(ctx.fillStyle), r, g, b, m;
+    if ((m = /^#([0-9a-f]{6})/i.exec(c))) { var n = parseInt(m[1], 16); r = n >> 16; g = (n >> 8) & 255; b = n & 255; }
+    else if ((m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c))) { r = +m[1]; g = +m[2]; b = +m[3]; }
+    else return '#ffffff';
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6 ? '#131722' : '#ffffff';
+  }
+  function vRound(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r);
+    ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r); ctx.closePath();
+  }
+  // Etiqueta con fondo. align: left|center|right respecto a x; y es el centro vertical.
+  // outline: borde de ese color (fondo del tema y texto normal, para etiquetas secundarias).
+  function vPill(ctx, text, x, y, align, bg, fg, bold, outline) {
+    if (!text) return null;
+    ctx.font = (bold ? '600 ' : '') + '11px ' + VELA_FONT;
+    var w = Math.ceil(ctx.measureText(text).width) + 12, h = 18;
+    var left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 0.92; ctx.fillStyle = bg; vRound(ctx, left, y - h / 2, w, h, 3); ctx.fill(); ctx.globalAlpha = 1;
+    if (outline) { ctx.strokeStyle = outline; ctx.lineWidth = 1; vRound(ctx, left + 0.5, y - h / 2 + 0.5, w - 1, h - 1, 3); ctx.stroke(); }
+    ctx.fillStyle = fg || vTextOn(ctx, bg); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, left + 6, y + 0.5);
+    return { x: left, y: y - h / 2, w: w, h: h };
+  }
+  // Coloca una etiqueta en la primera posición candidata que no pise otra ya colocada en este repintado.
+  // optional: si no cabe en ninguna, se omite; si no, se dibuja en la primera candidata.
+  function vPlace(ctx, placed, text, x, ys, align, bg, fg, optional, outline) {
+    if (!text) return null;
+    ctx.font = '600 11px ' + VELA_FONT;
+    var w = Math.ceil(ctx.measureText(text).width) + 12, h = 18;
+    var left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+    for (var i = 0; i < ys.length; i++) {
+      var r = { x: left - 2, y: ys[i] - h / 2 - 1, w: w + 4, h: h + 2 };
+      var hit = placed.some(function(p) { return r.x < p.x + p.w && p.x < r.x + r.w && r.y < p.y + p.h && p.y < r.y + r.h; });
+      if (!hit) { placed.push(r); return vPill(ctx, text, x, ys[i], align, bg, fg, true, outline); }
+    }
+    if (optional) return null;
+    placed.push({ x: left - 2, y: ys[0] - h / 2 - 1, w: w + 4, h: h + 2 });
+    return vPill(ctx, text, x, ys[0], align, bg, fg, true, outline);
+  }
+  // Texto con halo del color de fondo (legible sobre velas y rejilla).
+  function vHalo(ctx, text, x, y, color, bg, align, baseline, bold) {
+    if (!text) return;
+    ctx.font = (bold ? '600 ' : '') + '11px ' + VELA_FONT;
+    ctx.textAlign = align || 'left'; ctx.textBaseline = baseline || 'bottom';
+    ctx.setLineDash([]); ctx.lineJoin = 'round';
+    ctx.lineWidth = 3; ctx.strokeStyle = bg; ctx.strokeText(text, x, y);
+    ctx.fillStyle = color; ctx.fillText(text, x, y);
+  }
+
+  function VelaOverlay(data, bars) {
+    var self = this;
+    this._d = data; this._bars = bars; this._chart = null; this._series = null;
+    // Rellenos (zonas, cajas, bandas de Fibonacci) bajo las velas; líneas y textos por encima.
+    this._back = { zOrder: function() { return 'bottom'; }, renderer: function() { return {
+      draw: function(target) { self._paint(target, true); },
+    }; } };
+    this._front = { zOrder: function() { return 'top'; }, renderer: function() { return {
+      draw: function(target) { self._paint(target, false); if (self._d.summary) self._paintSummary(target); },
+    }; } };
+  }
+  VelaOverlay.prototype.attached = function(p) { this._chart = p.chart; this._series = p.series; };
+  VelaOverlay.prototype.detached = function() { this._chart = null; this._series = null; };
+  VelaOverlay.prototype.updateAllViews = function() {};
+  VelaOverlay.prototype.paneViews = function() { return [this._back, this._front]; };
+
+  // Los dibujos con extensión temporal amplían la escala de precio si caen en el rango visible.
+  VelaOverlay.prototype.autoscaleInfo = function(from, to) {
+    var lo = Infinity, hi = -Infinity;
+    function see(a, b, prices) {
+      if (Math.max(a, b) < from || Math.min(a, b) > to) return;
+      prices.forEach(function(p) { if (p != null && isFinite(p)) { if (p < lo) lo = p; if (p > hi) hi = p; } });
+    }
+    this._d.items.forEach(function(it) {
+      if (it.k === 'trend') see(it.x1, it.x2, [it.p1, it.p2]);
+      else if (it.k === 'rect') see(it.x1, it.extend === 'right' ? Infinity : it.x2, [it.p1, it.p2]);
+      else if (it.k === 'fib') see(it.x1, it.extend === 'right' ? Infinity : it.x2, it.levels.map(function(l) { return l.price; }));
+      else if (it.k === 'label') see(it.x, it.x, [it.price]);
+    });
+    this._d.trades.forEach(function(t) { see(t.x1, t.x2, [t.entry, t.sl, t.tp, t.exitPrice]); });
+    return lo <= hi ? { priceRange: { minValue: lo, maxValue: hi } } : null;
+  };
+
+  VelaOverlay.prototype._env = function(target, fn) {
+    var chart = this._chart, series = this._series;
+    if (!chart || !series) return;
+    var lo = chart.options().layout;
+    var env = {
+      ts: chart.timeScale(), series: series,
+      text: lo.textColor, bg: (lo.background && lo.background.color) || '#131722',
+      up: this._d.colors.up, down: this._d.colors.down,
+    };
+    env.X = function(l) { return env.ts.logicalToCoordinate(l); };
+    env.Y = function(p) { return series.priceToCoordinate(p); };
+    target.useMediaCoordinateSpace(function(scope) {
+      env.w = scope.mediaSize.width; env.h = scope.mediaSize.height;
+      var ctx = scope.context; ctx.save(); fn(ctx, env); ctx.restore();
+    });
+  };
+
+  VelaOverlay.prototype._paint = function(target, background) {
+    var self = this;
+    this._env(target, function(ctx, e) {
+      e.placed = [];
+      e.entries = self._d.trades.map(function(t) { return t.x1; }).sort(function(a, b) { return a - b; });
+      self._d.items.forEach(function(it) { ctx.save(); self['_' + it.k](ctx, e, it, background); ctx.restore(); });
+      self._d.trades.forEach(function(t) { ctx.save(); self._trade(ctx, e, t, background); ctx.restore(); });
+    });
+  };
+
+  VelaOverlay.prototype._hline = function() {}; // línea de precio nativa (createPriceLine)
+
+  VelaOverlay.prototype._trend = function(ctx, e, it, background) {
+    if (background) return;
+    var x1 = e.X(it.x1), x2 = e.X(it.x2), y1 = e.Y(it.p1), y2 = e.Y(it.p2);
+    if (x1 == null || x2 == null || y1 == null || y2 == null) return;
+    var dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+    if (len < 0.5) return;
+    var k = 4 * (e.w + e.h) / len;
+    var ax = x1, ay = y1, bx = x2, by = y2;
+    if (it.extend === 'right' || it.extend === 'both') { bx = x2 + dx * k; by = y2 + dy * k; }
+    if (it.extend === 'both') { ax = x1 - dx * k; ay = y1 - dy * k; }
+    ctx.strokeStyle = it.color; ctx.lineWidth = it.width; ctx.lineCap = 'round'; vDash(ctx, it.style, it.width);
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+    ctx.setLineDash([]); ctx.fillStyle = it.color;
+    [[x1, y1], [x2, y2]].forEach(function(p) { ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(2, it.width + 0.5), 0, Math.PI * 2); ctx.fill(); });
+    if (it.label) {
+      var ang = Math.atan2(dy, dx); if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI;
+      ctx.translate((x1 + x2) / 2, (y1 + y2) / 2); ctx.rotate(ang);
+      vHalo(ctx, it.label, 0, -5, it.color, e.bg, 'center', 'bottom', true);
+    }
+  };
+
+  VelaOverlay.prototype._rect = function(ctx, e, it, background) {
+    var x1 = e.X(it.x1), x2 = it.extend === 'right' ? e.w + 2 : e.X(it.x2), y1 = e.Y(it.p1), y2 = e.Y(it.p2);
+    if (x1 == null || x2 == null || y1 == null || y2 == null) return;
+    var l = Math.min(x1, x2), r = Math.max(x1, x2), t = Math.min(y1, y2), b = Math.max(y1, y2);
+    if (background) {
+      ctx.globalAlpha = it.opacity; ctx.fillStyle = it.color; ctx.fillRect(l, t, r - l, b - t);
+      return;
+    }
+    ctx.globalAlpha = 0.75; ctx.strokeStyle = it.color; ctx.lineWidth = 1; ctx.setLineDash([]);
+    ctx.strokeRect(Math.round(l) + 0.5, Math.round(t) + 0.5, Math.round(r - l), Math.round(b - t));
+    ctx.globalAlpha = 1;
+    if (it.label) {
+      // Zonas extendidas: etiqueta a la derecha, junto al precio actual.
+      var lx = it.extend === 'right' ? Math.min(r, e.w) - 8 : l + 6, la = it.extend === 'right' ? 'right' : 'left';
+      if (b - t >= 18) vHalo(ctx, it.label, lx, t + 4, it.color, e.bg, la, 'top', true);
+      else vHalo(ctx, it.label, lx, t - 3, it.color, e.bg, la, 'bottom', true);
+    }
+  };
+
+  VelaOverlay.prototype._fib = function(ctx, e, it, background) {
+    var x1 = e.X(it.x1), x2 = e.X(it.x2);
+    if (x1 == null || x2 == null) return;
+    var l = Math.min(x1, x2), r = it.extend === 'right' ? e.w + 2 : Math.max(x1, x2);
+    var ys = it.levels.map(function(lv) { return e.Y(lv.price); });
+    if (ys.some(function(y) { return y == null; })) return;
+    if (background) {
+      for (var i = 0; i + 1 < ys.length; i++) {
+        ctx.globalAlpha = 0.07; ctx.fillStyle = it.levels[i + 1].color;
+        ctx.fillRect(l, Math.min(ys[i], ys[i + 1]), r - l, Math.abs(ys[i + 1] - ys[i]));
+      }
+      return;
+    }
+    // Diagonal del impulso (de "from" a "to").
+    ctx.globalAlpha = 0.45; ctx.strokeStyle = e.text; ctx.lineWidth = 1; vDash(ctx, 'dashed', 1);
+    var yFrom = e.Y(it.fromPrice), yTo = e.Y(it.toPrice);
+    if (yFrom != null && yTo != null) { ctx.beginPath(); ctx.moveTo(x1, yFrom); ctx.lineTo(x2, yTo); ctx.stroke(); }
+    ctx.globalAlpha = 1; ctx.setLineDash([]);
+    it.levels.forEach(function(lv, i) {
+      var y = Math.round(ys[i]) + 0.5;
+      ctx.strokeStyle = lv.color; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(l, y); ctx.lineTo(r, y); ctx.stroke();
+      vHalo(ctx, lv.text, l + 4, y - 2, lv.color, e.bg, 'left', 'bottom', false);
+    });
+  };
+
+  VelaOverlay.prototype._label = function(ctx, e, it, background) {
+    if (background) return;
+    var x = e.X(it.x), y = e.Y(it.price);
+    if (x == null || y == null) return;
+    ctx.font = '600 11px ' + VELA_FONT;
+    var gap = 9, cy = it.position === 'above' ? y - gap - 9 : it.position === 'below' ? y + gap + 9 : y;
+    if (it.position !== 'at') {
+      var dir = it.position === 'above' ? -1 : 1;
+      ctx.fillStyle = it.color; ctx.globalAlpha = 0.92;
+      ctx.beginPath(); ctx.moveTo(x, y + dir * 2); ctx.lineTo(x - 5, y + dir * (gap + 0.5)); ctx.lineTo(x + 5, y + dir * (gap + 0.5)); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    vPill(ctx, it.text, x, cy, 'center', it.color, null, true);
+  };
+
+  VelaOverlay.prototype._trade = function(ctx, e, t, background) {
+    var x1 = e.X(t.x1), x2 = e.X(t.x2), yE = e.Y(t.entry);
+    if (x1 == null || x2 == null || yE == null) return;
+    var long = t.side === 'long';
+    var yT = t.tp != null ? e.Y(t.tp) : null, yS = t.sl != null ? e.Y(t.sl) : null;
+    var l = Math.min(x1, x2), w = Math.max(2, Math.abs(x2 - x1));
+    if (background) {
+      if (yT != null) { ctx.globalAlpha = 0.2; ctx.fillStyle = e.up; ctx.fillRect(l, Math.min(yE, yT), w, Math.abs(yT - yE)); }
+      if (yS != null) { ctx.globalAlpha = 0.2; ctx.fillStyle = e.down; ctx.fillRect(l, Math.min(yE, yS), w, Math.abs(yS - yE)); }
+      return;
+    }
+    ctx.lineWidth = 1; ctx.setLineDash([]);
+    if (yT != null) { ctx.globalAlpha = 0.55; ctx.strokeStyle = e.up; ctx.strokeRect(Math.round(l) + 0.5, Math.round(Math.min(yE, yT)) + 0.5, Math.round(w), Math.round(Math.abs(yT - yE))); }
+    if (yS != null) { ctx.globalAlpha = 0.55; ctx.strokeStyle = e.down; ctx.strokeRect(Math.round(l) + 0.5, Math.round(Math.min(yE, yS)) + 0.5, Math.round(w), Math.round(Math.abs(yS - yE))); }
+    ctx.globalAlpha = 0.85; ctx.strokeStyle = e.text;
+    ctx.beginPath(); ctx.moveTo(l, Math.round(yE) + 0.5); ctx.lineTo(l + w, Math.round(yE) + 0.5); ctx.stroke();
+    ctx.globalAlpha = 1;
+    var cx = l + w / 2;
+    // Línea entrada → salida coloreada por resultado.
+    var xx = null, yx = null, c = e.text;
+    if (t.exitX != null && t.exitPrice != null) {
+      xx = e.X(t.exitX); yx = e.Y(t.exitPrice);
+      c = t.outcome === 'win' ? e.up : t.outcome === 'loss' ? e.down : e.text;
+      if (xx != null && yx != null) {
+        ctx.strokeStyle = c; ctx.lineWidth = 2; vDash(ctx, 'dashed', 1.2);
+        ctx.beginPath(); ctx.moveTo(x1, yE); ctx.lineTo(xx, yx); ctx.stroke();
+        ctx.setLineDash([]); ctx.fillStyle = c;
+        ctx.beginPath(); ctx.arc(x1, yE, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(xx, yx, 3.5, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    // TP por fuera de su borde lejano, SL por fuera del suyo, R:R centrado sobre la línea de entrada.
+    // Si la caja es más estrecha que la etiqueta, se omite (reaparece al hacer zoom).
+    function fits(text, slack) { ctx.font = '600 11px ' + VELA_FONT; return text && ctx.measureText(text).width + 12 <= w + slack; }
+    if (yT != null && fits(t.tpText, 40)) vPlace(ctx, e.placed, t.tpText, cx, [yT + (yT < yE ? -12 : 12)], 'center', e.up, null, true);
+    if (yS != null && fits(t.slText, 40)) vPlace(ctx, e.placed, t.slText, cx, [yS + (yS < yE ? -12 : 12)], 'center', e.down, null, true);
+    if (fits(t.rrText, -8)) vPlace(ctx, e.placed, t.rrText, cx, [yE], 'center', e.text, e.bg, true);
+    // Etiqueta de entrada junto a la flecha nativa: bajo la vela en largos, encima en cortos.
+    var b = this._bars[t.x1];
+    if (t.entryText && b) {
+      // La flecha nativa crece con el espaciado de barras: la etiqueta se aparta en proporción.
+      var yb = long ? e.Y(b.low) : e.Y(b.high), sg = long ? 1 : -1;
+      var off = 25 + Math.max(4, Math.min(30, e.ts.options().barSpacing));
+      if (yb != null) vPlace(ctx, e.placed, t.entryText, x1, [yb + sg * off, yb + sg * (off + 22), yb + sg * (off + 44)], 'center', e.bg, e.text, false, long ? e.up : e.down);
+    }
+    // P&L junto a la salida: completo si cabe hasta la siguiente entrada; si no, solo el %.
+    if (t.pnlText && xx != null && yx != null) {
+      var dir = yx < yE ? -1 : 1; // primero hacia fuera de la operación
+      var next = e.entries.filter(function(v) { return v > t.exitX; })[0];
+      var room = (next != null ? e.X(next) : e.w) - xx - 12;
+      ctx.font = '600 11px ' + VELA_FONT;
+      var label = ctx.measureText(t.pnlText).width + 12 <= room ? t.pnlText : t.pnlShort;
+      vPlace(ctx, e.placed, label, xx + 8, [yx, yx + dir * 22, yx - dir * 22, yx + dir * 44, yx - dir * 44, yx + dir * 66], 'left', c, null, false);
+    }
+  };
+
+  // Resumen de operaciones: tarjeta en la esquina con menos velas debajo.
+  VelaOverlay.prototype._paintSummary = function(target) {
+    var self = this, s = this._d.summary, bars = this._bars;
+    this._env(target, function(ctx, e) {
+      ctx.font = '600 12px ' + VELA_FONT;
+      var titleW = ctx.measureText(s.title).width, kw = 0, vw = 0;
+      ctx.font = '12px ' + VELA_FONT;
+      s.rows.forEach(function(r) { kw = Math.max(kw, ctx.measureText(r.k).width); });
+      ctx.font = '600 12px ' + VELA_FONT;
+      s.rows.forEach(function(r) { vw = Math.max(vw, ctx.measureText(r.v).width); });
+      var pad = 10, lh = 18, bw = Math.ceil(Math.max(titleW, kw + 18 + vw)) + pad * 2, bh = pad * 2 + lh * (s.rows.length + 1) + 2;
+      var spots = [[12, 34], [e.w - bw - 12, 12], [12, e.h - bh - 12], [e.w - bw - 12, e.h - bh - 12]];
+      var vr = e.ts.getVisibleLogicalRange(), best = spots[0], bestHits = Infinity;
+      spots.forEach(function(sp, si) {
+        var hits = si * 0.5; // a igualdad, preferir el orden de la lista
+        if (vr) for (var i = Math.max(0, Math.floor(vr.from)); i <= Math.min(bars.length - 1, Math.ceil(vr.to)); i++) {
+          var x = e.X(i), yh = e.Y(bars[i].high), yl = e.Y(bars[i].low);
+          if (x == null || yh == null || yl == null) continue;
+          if (x >= sp[0] - 6 && x <= sp[0] + bw + 6 && yl >= sp[1] - 6 && yh <= sp[1] + bh + 6) hits++;
+        }
+        if (hits < bestHits) { bestHits = hits; best = sp; }
+      });
+      var x0 = Math.round(best[0]), y0 = Math.round(best[1]);
+      ctx.globalAlpha = 0.9; ctx.fillStyle = e.bg; vRound(ctx, x0, y0, bw, bh, 6); ctx.fill();
+      ctx.globalAlpha = 0.35; ctx.strokeStyle = e.text; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+      ctx.font = '600 12px ' + VELA_FONT; ctx.fillStyle = e.text;
+      ctx.fillText(s.title, x0 + pad, y0 + pad + lh / 2);
+      s.rows.forEach(function(r, i) {
+        var y = y0 + pad + lh * (i + 1) + lh / 2 + 2;
+        ctx.font = '12px ' + VELA_FONT; ctx.globalAlpha = 0.7; ctx.fillStyle = e.text; ctx.textAlign = 'left';
+        ctx.fillText(r.k, x0 + pad, y);
+        ctx.globalAlpha = 1; ctx.font = '600 12px ' + VELA_FONT; ctx.textAlign = 'right';
+        ctx.fillStyle = r.tone === 'up' ? e.up : r.tone === 'down' ? e.down : e.text;
+        ctx.fillText(r.v, x0 + bw - pad, y);
+      });
+    });
+  };
+
+  var LINE_STYLE_PL = { solid: 0, dotted: 1, dashed: 2 };
+  function attachDrawings(series, data, bars) {
+    data.items.forEach(function(it) {
+      if (it.k !== 'hline') return;
+      series.createPriceLine({ price: it.price, color: it.color, lineWidth: it.width, lineStyle: LINE_STYLE_PL[it.style] || 0, axisLabelVisible: true, title: it.label || '' });
+    });
+    var hasPrimitive = data.trades.length || data.summary || data.items.some(function(it) { return it.k !== 'hline'; });
+    if (hasPrimitive) series.attachPrimitive(new VelaOverlay(data, bars));
+  }
+
+  attachDrawings(priceSeries, {"items":[],"trades":[{"side":"short","outcome":"win","x1":40,"x2":46,"entry":119.86,"sl":124.49,"tp":110.6,"exitX":46,"exitPrice":110.6,"tpText":"TP 110.60 (−7.73%)","slText":"SL 124.49 (+3.86%)","rrText":"R:R 1:2","entryText":"Short 119.86 ×50","pnlText":"Exit 110.60 · +7.73% · +463.00 · +2.00R","pnlShort":"+7.73%"},{"side":"long","outcome":"win","x1":70,"x2":75,"entry":112.83,"sl":108.86,"tp":120.77,"exitX":75,"exitPrice":120.77,"tpText":"TP 120.77 (+7.04%)","slText":"SL 108.86 (−3.52%)","rrText":"R:R 1:2","entryText":"Long 112.83 ×50","pnlText":"Exit 120.77 · +7.04% · +397.00 · +2.00R","pnlShort":"+7.04%"},{"side":"short","outcome":"win","x1":93,"x2":105,"entry":113.76,"sl":118.59,"tp":104.1,"exitX":105,"exitPrice":104.1,"tpText":"TP 104.10 (−8.49%)","slText":"SL 118.59 (+4.25%)","rrText":"R:R 1:2","entryText":"Short 113.76 ×50","pnlText":"Exit 104.10 · +8.49% · +483.00 · +2.00R","pnlShort":"+8.49%"},{"side":"long","outcome":"win","x1":126,"x2":132,"entry":107.65,"sl":103.89,"tp":115.17,"exitX":132,"exitPrice":115.17,"tpText":"TP 115.17 (+6.99%)","slText":"SL 103.89 (−3.49%)","rrText":"R:R 1:2","entryText":"Long 107.65 ×50","pnlText":"Exit 115.17 · +6.99% · +376.00 · +2.00R","pnlShort":"+6.99%"},{"side":"short","outcome":"loss","x1":150,"x2":155,"entry":110.37,"sl":114.17,"tp":102.77,"exitX":155,"exitPrice":114.17,"tpText":"TP 102.77 (−6.89%)","slText":"SL 114.17 (+3.44%)","rrText":"R:R 1:2","entryText":"Short 110.37 ×50","pnlText":"Exit 114.17 · −3.44% · −190.00 · −1.00R","pnlShort":"−3.44%"},{"side":"long","outcome":"win","x1":172,"x2":178,"entry":116.38,"sl":112.86,"tp":123.42,"exitX":178,"exitPrice":123.42,"tpText":"TP 123.42 (+6.05%)","slText":"SL 112.86 (−3.02%)","rrText":"R:R 1:2","entryText":"Long 116.38 ×50","pnlText":"Exit 123.42 · +6.05% · +352.00 · +2.00R","pnlShort":"+6.05%"}],"summary":{"title":"Trade summary","rows":[{"k":"Trades","v":"6","tone":""},{"k":"Won / lost","v":"5 / 1","tone":""},{"k":"Win rate","v":"83.3%","tone":""},{"k":"Total P\u0026L","v":"+32.85%","tone":"up"},{"k":"Total P\u0026L (abs)","v":"+1881.00","tone":"up"},{"k":"Avg R","v":"+1.50R","tone":"up"}]},"colors":{"up":"#26a69a","down":"#ef5350"}}, ohlcv);
+  legendMain.mount();
+
+  mainChart.timeScale().fitContent();
+
+  function buildPanel(id, list, timeVisible, title, withVisuals) {
+    var chart = LightweightCharts.createChart(document.getElementById(id), chartOptions);
+    window.__charts.push(chart);
+    chart.timeScale().applyOptions({ visible: timeVisible });
+    chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.16, bottom: 0.06 } });
+    var legend = new Legend(id, chart, title);
+    if (withVisuals) {
+      (visuals.backgrounds || []).filter(function(b) { return b.pane === 'panel'; }).forEach(function(b) { addBackground(chart, b); });
+      (visuals.fills || []).filter(function(f) { return f.pane === 'panel'; }).forEach(function(f) { addFill(chart, f); });
+    }
+    var first = null;
+    list.forEach(function(s) { var ser = plotAligned(chart, s, legend); first = first || ser; });
+    if (withVisuals && first) addMarkers('panel', first);
+    legend.mount();
+    chart.timeScale().fitContent();
+    return chart;
+  }
+
+  
+  
+
+  
+  
+
+  // autoSize puede medir el contenedor después de crear el gráfico: reajustar al ancho final
+  requestAnimationFrame(function() {
+    if (window.__afterFit) window.__afterFit();
+    else window.__charts.forEach(function(c) { c.timeScale().fitContent(); });
+  });
+
+  // Export button
+  document.getElementById('btn-export').addEventListener('click', function() {
+    var canvases = window.__charts.map(function(c) { return c.takeScreenshot(); });
+    if (!canvases.length) return;
+
+    var headerH = 36;
+    var totalH = canvases.reduce(function(s, c) { return s + c.height; }, 0) + headerH;
+    var out = document.createElement('canvas');
+    out.width = canvases[0].width;
+    out.height = totalH;
+    var ctx = out.getContext('2d');
+
+    // Draw header background + text
+    ctx.fillStyle = "#0b0e14";
+    ctx.fillRect(0, 0, out.width, headerH);
+    ctx.fillStyle = "#c9cfda";
+    ctx.font = 'bold 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillText("Backtest · cruce de EMAs 9 / 21 · SL 1,5 ATR · TP 2R", 16, 23);
+    ctx.font = '13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.globalAlpha = 0.6;
+    ctx.fillText("diario · datos sintéticos", 16 + ctx.measureText("Backtest · cruce de EMAs 9 / 21 · SL 1,5 ATR · TP 2R  ").width + 4, 23);
+    ctx.globalAlpha = 1;
+
+    // Draw chart canvases below header
+    var y = headerH;
+    canvases.forEach(function(c) { ctx.drawImage(c, 0, y); y += c.height; });
+
+    var link = document.createElement('a');
+    var slug = "Backtest · cruce de EMAs 9 / 21 · SL 1,5 ATR · TP 2R".replace(/[^a-zA-Z0-9]/g, '-').toLowerCase();
+    link.download = slug + '-' + "diario · datos sintéticos".replace(/[^a-zA-Z0-9]/g, '-').toLowerCase() + '.png';
+    link.href = out.toDataURL('image/png');
+    link.click();
+  });
+})();
+</script>
+</body>
+</html>
