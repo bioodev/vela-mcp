@@ -8,6 +8,7 @@
 | [referencia-pine.md](referencia-pine.md) | Subconjunto de Pine Script v5 soportado: gramática, funciones `ta.*`/`math.*`, salidas, límites y diferencias con Pine |
 | [adr/0001-interprete-pine-por-ast.md](adr/0001-interprete-pine-por-ast.md) | Decisión: intérprete de Pine por AST, barra por barra |
 | [adr/0002-dibujos-con-primitives.md](adr/0002-dibujos-con-primitives.md) | Decisión: dibujos y operaciones con la API de primitives de Lightweight Charts |
+| [adr/0003-licencia-agpl-con-licencia-comercial.md](adr/0003-licencia-agpl-con-licencia-comercial.md) | Decisión: AGPL-3.0-or-later con licencia comercial alternativa |
 | [arquitectura.trama](arquitectura.trama) | Fuente del diagrama de arquitectura (imagen en `img/`) |
 | [analisis/2026-12-31-auditoria-seguridad.md](analisis/2026-12-31-auditoria-seguridad.md) | Auditoría de seguridad, hallazgos y correcciones |
 | [analisis/2026-12-31-osv-scanner.md](analisis/2026-12-31-osv-scanner.md) | Resultado de OSV-Scanner y `pnpm audit` |

@@ -35,7 +35,7 @@
     "tsx": "^4.23.16",
     "typescript": "^6.0.3"
   },
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "author": "Enrique Fernández Mora",
   "repository": {
     "type": "git",

@@ -1,0 +1,13 @@
+vela-mcp
+Copyright (c) 2025-2026 Enrique Fernández Mora (https://github.com/bioodev)
+
+Este programa se distribuye bajo la GNU Affero General Public License v3.0 o posterior
+(ver LICENSE). También hay licencias comerciales disponibles (ver COMMERCIAL.md).
+
+Software de terceros incluido o cargado por los gráficos generados:
+
+TradingView Lightweight Charts™
+Copyright (с) 2025 TradingView, Inc. https://www.tradingview.com/
+Licencia: Apache License 2.0 (https://github.com/tradingview/lightweight-charts/blob/master/LICENSE)
+Los gráficos generados muestran el logo de atribución con enlace a https://www.tradingview.com/
+(opción `attributionLogo`, activa por defecto en v5), como pide la licencia.

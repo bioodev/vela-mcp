@@ -4,7 +4,7 @@
 
 Servidor MCP que genera gráficos HTML autocontenidos con [TradingView Lightweight Charts](https://github.com/tradingview/lightweight-charts) v5 desde cualquier serie numérica: velas OHLCV, varias series, curvas de rendimiento o cadenas de opciones. Está pensado para agentes de IA y para quien necesite gráficos rápidos sin montar un frontend. Antes se llamaba `chart-mcp-server`.
 
-![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue)
+![Licencia AGPL-3.0](https://img.shields.io/badge/licencia-AGPL--3.0-blue)
 ![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6)
 ![Node 22.9 o superior](https://img.shields.io/badge/node-%3E%3D%2022.9-339933)
 ![MCP](https://img.shields.io/badge/MCP-HTTP-informational)
@@ -253,4 +253,10 @@ Enrique Fernández Mora ([@bioodev](https://github.com/bioodev)). Construido con
 
 ## Licencia
 
-MIT. Ver [LICENSE](LICENSE).
+**AGPL-3.0-or-later** ([LICENSE](LICENSE)): puedes usarlo, modificarlo y redistribuirlo libremente;
+si lo ofreces a terceros por red (MCP alojado, API, SaaS) debes publicar el código de tu versión.
+Para usarlo en productos o servicios cerrados existe una licencia comercial: ver
+[COMMERCIAL.md](COMMERCIAL.md). Contribuciones: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Los gráficos usan [TradingView Lightweight Charts™](https://www.tradingview.com/lightweight-charts/)
+(Apache-2.0), Copyright (с) 2025 TradingView, Inc. Atribución en [NOTICE](NOTICE).
