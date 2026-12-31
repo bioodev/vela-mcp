@@ -17,7 +17,7 @@ No incluye: datos de mercado (el cliente los aporta), trading, base de datos, us
 
 ## Origen
 
-El generador de gráficos se separó de `pine-sandbox`, un proyecto privado del autor. El intérprete de Pine de vela-mcp es independiente. El proyecto se llamaba `chart-mcp-server`.
+El generador de gráficos se separó del generador de gráficos de un simulador de trading privado del autor. El intérprete de Pine de vela-mcp es independiente. El proyecto se llamaba `chart-mcp-server`.
 
 ## Glosario
 

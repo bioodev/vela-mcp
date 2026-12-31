@@ -104,7 +104,8 @@ Variables de entorno (ver [.env.example](.env.example)). Los scripts cargan `.en
 | `MCP_AUTH_TOKEN` | vacío | Token Bearer para `/mcp` (comparación en tiempo constante) |
 | `ALLOWED_HOSTS`, `ALLOWED_ORIGINS` | vacío | Host y Origin extra permitidos, separados por comas |
 | `MAX_BODY_BYTES` | `10485760` | Tamaño máximo de cada petición |
-| `THEMES_PATH`, `INDICATORS_PATH` | `./themes.json`, `./indicators.json` | Dónde se guardan temas e indicadores propios |
+| `VELA_DATA_DIR` | `./data/user` | Carpeta (ignorada por git) donde se guardan los temas e indicadores propios, con escritura atómica. Se combinan con `data/defaults/` al arrancar |
+| `THEMES_PATH`, `INDICATORS_PATH` | vacío | Opcional (heredado): ruta explícita de cada archivo del usuario; tiene prioridad sobre `VELA_DATA_DIR` |
 | `ENABLE_SCREENSHOTS` | `false` | Activa PNG/JPG con Chrome |
 | `PUPPETEER_EXECUTABLE_PATH` | vacío | Ruta a Chrome o Chromium |
 | `PUPPETEER_TIMEOUT` | `30000` | Tiempo máximo de captura, en ms |
@@ -119,17 +120,29 @@ Las claves `AWS_*` de `.env.example` son claves de ejemplo del Garage local (las
 
 Las imágenes se guardan como `charts/<uuid>.png|jpg`. Si hay `*_PUBLIC_URL`, `imageUrl` apunta a esa URL (el bucket debe permitir lectura anónima); si no, es una URL firmada que caduca.
 
+## Docker
+
+El `Dockerfile` (multi-stage, usuario no root, sin Chrome) construye solo el servidor:
+
+```bash
+docker build -t vela-mcp .
+docker run -d -p 127.0.0.1:3100:3100 -e MCP_AUTH_TOKEN="$(openssl rand -hex 32)" -v vela-data:/data vela-mcp
+```
+
+Dentro del contenedor escucha en `0.0.0.0`, así que `MCP_AUTH_TOKEN` es obligatorio; publica el puerto solo en `127.0.0.1` salvo que pongas un proxy con TLS delante. Temas e indicadores propios y las imágenes en modo `local` van al volumen `/data`. Para capturas PNG/JPG: `--build-arg INSTALL_CHROME=true` (instala Chromium y activa `ENABLE_SCREENSHOTS`); si Chromium no arranca por falta de sandbox, añade `-e PUPPETEER_NO_SANDBOX=true`, que debilita el aislamiento.
+
 ## Estructura
 
 - `src/server.ts`: transporte HTTP (Hono), seguridad de red y registro de herramientas.
 - `src/tools/`: las 4 herramientas MCP.
 - `src/renderer/`: genera el HTML de cada tipo de gráfico.
 - `src/pine/`: parser, analizador y runtime de Pine Script v5.
-- `src/themes.ts`, `src/indicators.ts`: temas e indicadores (incluidos y propios).
+- `src/themes.ts`, `src/indicators.ts`: temas e indicadores (incluidos, por defecto y propios).
+- `data/defaults/`: temas e indicadores por defecto, versionados. `data/user/` (ignorado) guarda los propios.
 - `src/screenshot/`, `src/storage/`: captura con Puppeteer y almacenamiento con files-sdk.
 - `scripts/`: prueba de humo y alta del Garage local.
 - `docs/`: documentación (ver [docs/README.md](docs/README.md)).
-- `examples/`: HTML de muestra.
+- `examples/`: HTML de muestra, generados con `pnpm examples` (servidor en marcha). Se regeneran con el renderer actual; no los edites a mano.
 
 ## Pruebas
 
@@ -148,9 +161,9 @@ Seguridad: `pnpm audit:osv` ejecuta OSV-Scanner (hay un workflow en `.github/wor
 
 Escucha solo en `127.0.0.1` por defecto, valida `Host` y `Origin`, limita el tamaño de las entradas, escapa todo dato que llega al HTML y bloquea la red en Chrome salvo la librería de gráficos. Si lo expones, usa `MCP_AUTH_TOKEN` y un proxy con TLS. El detalle está en [docs/analisis/2026-12-31-auditoria-seguridad.md](docs/analisis/2026-12-31-auditoria-seguridad.md).
 
-## Relación con pine-sandbox
+## Origen
 
-El generador de gráficos nació dentro de `pine-sandbox`, un proyecto privado del autor, y se separó aquí. El intérprete de Pine de vela-mcp es independiente: es más reducido y no comparte código con ese proyecto.
+El generador de gráficos se separó del generador de gráficos de un simulador de trading privado del autor. El intérprete de Pine de vela-mcp es independiente: es más reducido y no comparte código con ese proyecto.
 
 ## Límites
 
@@ -159,7 +172,7 @@ El generador de gráficos nació dentro de `pine-sandbox`, un proyecto privado d
 - Solo transporte HTTP, sin sesiones, autenticación por usuario ni notificaciones del servidor.
 - Los HTML cargan la librería de gráficos desde unpkg (con integridad SRI): hace falta red al abrirlos.
 - GCS no se probó contra un bucket real. S3 y R2 se probaron con Garage local.
-- Los archivos `themes.json` e `indicators.json` de la raíz son datos de ejemplo y el servidor los modifica al usar el CRUD.
+- Los temas e indicadores por defecto de `data/defaults/` son de solo lectura (se pueden sobrescribir con `upsert`, no borrar). Los propios se guardan en un archivo JSON local, sin bloqueo entre procesos: una sola instancia del servidor por carpeta de datos.
 
 ## Autoría
 
