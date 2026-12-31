@@ -37,3 +37,17 @@ export function isSafeColor(value: unknown): value is string {
 export function safeColor(value: unknown, fallback: string): string {
   return isSafeColor(value) ? value.trim() : fallback;
 }
+
+// Controles C0/C1, marcas y overrides de dirección (bidi) y separadores de línea Unicode.
+const UNSAFE_TEXT_RE = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g;
+
+/**
+ * Texto plano para dibujar en el canvas (etiquetas de dibujos y operaciones): sin caracteres
+ * de control ni overrides bidi, espacios colapsados y recortado a `max` caracteres. No escapa
+ * HTML porque nunca se inserta como HTML: viaja en JSON (`safeJson`) y se pinta con `fillText`.
+ */
+export function cleanText(value: unknown, max = 80): string {
+  const s = String(value ?? '').replace(UNSAFE_TEXT_RE, ' ').replace(/\s+/g, ' ').trim();
+  const chars = Array.from(s);
+  return chars.length > max ? chars.slice(0, max - 1).join('') + '…' : s;
+}
