@@ -9,7 +9,7 @@
 | [adr/0001-interprete-pine-por-ast.md](adr/0001-interprete-pine-por-ast.md) | Decisión: intérprete de Pine por AST, barra por barra |
 | [adr/0002-dibujos-con-primitives.md](adr/0002-dibujos-con-primitives.md) | Decisión: dibujos y operaciones con la API de primitives de Lightweight Charts |
 | [adr/0003-licencia-agpl-con-licencia-comercial.md](adr/0003-licencia-agpl-con-licencia-comercial.md) | Decisión: AGPL-3.0-or-later con licencia comercial alternativa |
-| [adr/0004-desacople-vela-core-y-pine-sandbox.md](adr/0004-desacople-vela-core-y-pine-sandbox.md) | Propuesta: vela-core como motor único y pine-sandbox como plataforma |
+| [adr/0004-desacople-vela-core-y-la plataforma privada.md](adr/0004-desacople-vela-core-y-la plataforma privada.md) | Propuesta: vela-core como motor único y la plataforma privada como plataforma |
 | [arquitectura.trama](arquitectura.trama) | Fuente del diagrama de arquitectura (imagen en `img/`) |
 | [analisis/2026-12-31-auditoria-seguridad.md](analisis/2026-12-31-auditoria-seguridad.md) | Auditoría de seguridad, hallazgos y correcciones |
 | [analisis/2026-12-31-osv-scanner.md](analisis/2026-12-31-osv-scanner.md) | Resultado de OSV-Scanner y `pnpm audit` |
@@ -17,3 +17,8 @@
 
 El diagrama se regenera con [Trama](https://github.com/bioodev/trama):
 `node trama-render.mjs --trama docs/arquitectura.trama --view arquitectura --aspect 16:9 --format svg --out <carpeta>`.
+
+## Planes y análisis pendientes
+
+- [plans/2026-12-31-plan-desacople-y-backtest.md](plans/2026-12-31-plan-desacople-y-backtest.md): **pendiente** — vela-core, backtest para agentes y migración de la plataforma privada.
+- [analisis/2026-12-31-backtest-para-agentes.md](analisis/2026-12-31-backtest-para-agentes.md): requisitos de un backtest para agentes y cómo aplican a vela-mcp.

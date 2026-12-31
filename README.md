@@ -248,6 +248,7 @@ El generador de gráficos se separó del generador de gráficos de un simulador 
 - GCS no se probó contra un bucket real. S3 y R2 se probaron con Garage local.
 - Los temas e indicadores por defecto de `data/defaults/` son de solo lectura (se pueden sobrescribir con `upsert`, no borrar). Los propios se guardan en un archivo JSON local, sin bloqueo entre procesos: una sola instancia del servidor por carpeta de datos.
 
+- **Pendiente (planificado):** backtest determinista para agentes y separación en `vela-core` + servidor; ver [plan](docs/plans/2026-12-31-plan-desacople-y-backtest.md) y [ADR 0004](docs/adr/0004-desacople-vela-core-y-plataforma.md).
 ## Autoría
 
 Enrique Fernández Mora ([@bioodev](https://github.com/bioodev)). Construido con agentes de IA.
