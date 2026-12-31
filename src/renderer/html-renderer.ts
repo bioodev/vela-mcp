@@ -36,6 +36,39 @@ function priceScaleMode(mode?: string): number {
 }
 
 
+// Tiempos futuros (whitespace) para desplazamientos positivos: paso = mediana de los últimos intervalos.
+function futureTimes(ohlcv: CandlestickData[], count: number): number[] {
+  if (count <= 0 || ohlcv.length === 0) return [];
+  const diffs: number[] = [];
+  for (let i = Math.max(1, ohlcv.length - 20); i < ohlcv.length; i++) diffs.push(ohlcv[i].time - ohlcv[i - 1].time);
+  diffs.sort((a, b) => a - b);
+  const step = diffs.length ? Math.max(1, diffs[Math.floor(diffs.length / 2)]) : 86400;
+  const last = ohlcv[ohlcv.length - 1].time;
+  return Array.from({ length: count }, (_, k) => last + step * (k + 1));
+}
+
+const cleanColors = (arr: (string | null | undefined)[] | undefined) => arr?.map(c => (c ? safeColor(c, '') || null : null));
+
+// Normaliza una serie para el HTML: colores validados, sin campos desconocidos.
+function seriesPayload(s: SeriesInput, fallback: string) {
+  return {
+    id: s.id, name: s.name, data: s.data, type: s.type ?? 'line', color: safeColor(s.color, fallback),
+    colors: cleanColors(s.colors), style: s.style, lineWidth: s.lineWidth, lineStyle: s.lineStyle, histBase: s.histBase,
+    priceLines: s.priceLines?.map(pl => ({ ...pl, color: pl.color ? safeColor(pl.color, '') || undefined : undefined })),
+  };
+}
+
+function visualsPayload(v: ChartVisuals | undefined) {
+  if (!v) return {};
+  return {
+    legend: v.legend,
+    fills: v.fills?.map(f => ({ ...f, colors: cleanColors(f.colors) })),
+    markers: v.markers?.map(m => ({ ...m, items: m.items.map(it => ({ ...it, color: safeColor(it.color, '#2196f3') })) })),
+    backgrounds: v.backgrounds?.map(b => ({ ...b, colors: cleanColors(b.colors) })),
+    barColors: cleanColors(v.barColors),
+  };
+}
+
 // ── Render estándar (time-based OHLCV) ───────────────────────────────────────
 function renderStandardChart(
   ohlcv: CandlestickData[],
@@ -43,6 +76,7 @@ function renderStandardChart(
   config: ChartConfig,
   theme: Theme,
   bg: string, textColor: string, gridColor: string,
+  visuals?: ChartVisuals,
 ): string {
   const layout = detectLayout(series, config);
   const candleType = config.candleType ?? 'candlestick';
@@ -52,20 +86,20 @@ function renderStandardChart(
   const overlaySeries = series.filter(s => s.position !== 'panel');
   const panelSeries   = series.filter(s => s.position === 'panel');
 
-  const ohlcvJson   = safeJson(ohlcv);
-  const overlayJson = safeJson(overlaySeries.map((s, i) => ({ ...s, color: safeColor(s.color, seriesColor(i)) })));
+  const future = futureTimes(ohlcv, Math.min(500, visuals?.futureBars ?? 0));
   // All panel series share panel1. panel2 only used when layout is explicitly 'triple'.
   const half        = Math.ceil(panelSeries.length / 2);
   const panel1Src   = layout === 'triple' ? panelSeries.slice(0, half)      : panelSeries;
   const panel2Src   = layout === 'triple' ? panelSeries.slice(half)         : [];
-  const panel1Json  = safeJson(panel1Src.map((s, i) => ({ ...s, color: safeColor(s.color, seriesColor(i + overlaySeries.length)) })));
-  const panel2Json  = safeJson(panel2Src.map((s, i) => ({ ...s, color: safeColor(s.color, seriesColor(i + overlaySeries.length + half)) })));
 
   return `
-  var ohlcv = ${ohlcvJson};
-  var overlaySeries = ${overlayJson};
-  var panel1Series = ${panel1Json};
-  var panel2Series = ${panel2Json};
+  var ohlcv = ${safeJson(ohlcv)};
+  var times = ohlcv.map(function(c) { return c.time; }).concat(${safeJson(future)});
+  var overlaySeries = ${safeJson(overlaySeries.map((s, i) => seriesPayload(s, seriesColor(i))))};
+  var panel1Series = ${safeJson(panel1Src.map((s, i) => seriesPayload(s, seriesColor(i + overlaySeries.length))))};
+  var panel2Series = ${safeJson(panel2Src.map((s, i) => seriesPayload(s, seriesColor(i + overlaySeries.length + half))))};
+  var visuals = ${safeJson(visualsPayload(visuals))};
+  var BORDER = ${jsString(theme.border)};
 
   var chartOptions = {
     autoSize: true,
@@ -73,49 +107,200 @@ function renderStandardChart(
     grid: { vertLines: { color: ${jsString(gridColor)} }, horzLines: { color: ${jsString(gridColor)} } },
     crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
     leftPriceScale: { visible: false },
-    rightPriceScale: { borderColor: ${jsString(theme.border)}, mode: ${scaleMode}, minimumWidth: 80 },
-    timeScale: { borderColor: ${jsString(theme.border)}, timeVisible: true, rightOffset: 5 },
+    rightPriceScale: { borderColor: BORDER, mode: ${scaleMode}, minimumWidth: 80 },
+    timeScale: { borderColor: BORDER, timeVisible: true, rightOffset: 5 },
   };
 
   var mainChart = LightweightCharts.createChart(document.getElementById('main-chart'), chartOptions);
   window.__charts.push(mainChart);
 
-  // Serie alineada a ohlcv: el warm-up (NaN/null) se emite como whitespace ({ time })
+  var LINE_STYLE = { solid: 0, dotted: 1, dashed: 2 };
+
+  // Serie alineada a times: el warm-up (NaN/null) se emite como whitespace ({ time })
   // para que todos los paneles tengan los mismos índices lógicos y el scroll quede sincronizado.
-  function plotAligned(chart, s) {
-    var mapped = ohlcv.map(function(c, i) {
+  function plotAligned(chart, s, legend) {
+    var mapped = times.map(function(t, i) {
       var v = s.data[i];
-      if (v == null || isNaN(v)) return { time: c.time };
-      var point = { time: c.time, value: v };
+      if (v == null || isNaN(v)) return { time: t };
+      var point = { time: t, value: v };
       if (s.colors && s.colors[i]) point.color = s.colors[i];
       return point;
     });
-    var ser = addTypedSeries(chart, s.type, s.color, s.name, mapped);
+    var ser;
+    if (s.style || s.lineWidth || s.lineStyle || s.histBase) {
+      var common = { title: '', priceLineVisible: false, lastValueVisible: true };
+      var lw = s.lineWidth || 1;
+      if (s.type === 'histogram') {
+        ser = chart.addSeries(LightweightCharts.HistogramSeries, Object.assign(common, { color: s.color, base: s.histBase || 0 }));
+      } else if (s.type === 'area') {
+        ser = chart.addSeries(LightweightCharts.AreaSeries, Object.assign(common, { lineColor: s.color, topColor: fade(s.color, 0.35), bottomColor: fade(s.color, 0), lineWidth: lw }));
+      } else {
+        var dots = s.style === 'circles';
+        ser = chart.addSeries(LightweightCharts.LineSeries, Object.assign(common, {
+          color: s.color, lineWidth: lw, lineStyle: LINE_STYLE[s.lineStyle] || 0,
+          lineType: s.style === 'stepline' ? 1 : 0, lineVisible: !dots,
+          pointMarkersVisible: dots, pointMarkersRadius: dots ? Math.max(1.5, lw + 0.5) : undefined,
+          crosshairMarkerVisible: !dots,
+        }));
+      }
+    } else {
+      ser = addTypedSeries(chart, s.type, s.color, '', mapped);
+      ser.applyOptions({ priceLineVisible: false });
+    }
     ser.setData(mapped);
     (s.priceLines || []).forEach(function(pl) {
-      ser.createPriceLine({ price: pl.price, color: pl.color || ${jsString(theme.border)}, lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: pl.title || '' });
+      ser.createPriceLine({ price: pl.price, color: pl.color || BORDER, lineWidth: pl.lineWidth || 1, lineStyle: LINE_STYLE[pl.lineStyle || 'dashed'], axisLabelVisible: true, title: pl.title || '' });
     });
+    if (s.id) seriesById[s.id] = ser;
+    if (legend) legend.add(s.name, s.colors ? null : s.color, ser, s.colors);
+    return ser;
+  }
+  var seriesById = {};
+
+  // ── Relleno entre dos curvas (fill) y fondo por barra (bgcolor): series personalizadas ──
+  function BandView() { this._data = null; }
+  BandView.prototype.renderer = function() { var self = this; return { draw: function(target, toY) { drawBand(self._data, target, toY); } }; };
+  BandView.prototype.update = function(data) { this._data = data; };
+  BandView.prototype.priceValueBuilder = function(row) { return [row.lo, row.hi, row.hi]; };
+  BandView.prototype.isWhitespace = function(row) { return row.hi == null || row.lo == null; };
+  BandView.prototype.defaultOptions = function() { return { color: 'rgba(0,0,0,0)' }; };
+  // Cada tramo entre dos barras contiguas se pinta con el color de la barra izquierda;
+  // los tramos consecutivos del mismo color forman un solo polígono (sin costuras).
+  function drawBand(data, target, toY) {
+    if (!data || !data.visibleRange) return;
+    target.useBitmapCoordinateSpace(function(scope) {
+      var ctx = scope.context, hr = scope.horizontalPixelRatio, vr = scope.verticalPixelRatio;
+      var bars = data.bars, last = Math.min(bars.length - 1, data.visibleRange.to + 1);
+      var i = Math.max(0, data.visibleRange.from - 1);
+      while (i < last) {
+        var a = bars[i];
+        if (bars[i + 1].time !== a.time + 1) { i++; continue; }
+        var color = a.originalData.c, pts = [a], j = i + 1;
+        pts.push(bars[j]);
+        while (j < last && bars[j + 1].time === bars[j].time + 1 && bars[j].originalData.c === color) { j++; pts.push(bars[j]); }
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        pts.forEach(function(p, k) { var x = p.x * hr, y = toY(p.originalData.hi) * vr; if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+        for (var k = pts.length - 1; k >= 0; k--) ctx.lineTo(pts[k].x * hr, toY(pts[k].originalData.lo) * vr);
+        ctx.closePath();
+        ctx.fill();
+        i = j;
+      }
+    });
+  }
+  function addFill(chart, f) {
+    var ser = chart.addCustomSeries(new BandView(), { priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+    ser.setData(times.map(function(t, i) {
+      var a = f.upper[i], b = f.lower[i];
+      if (a == null || b == null || isNaN(a) || isNaN(b) || !f.colors[i]) return { time: t };
+      return { time: t, hi: Math.max(a, b), lo: Math.min(a, b), c: f.colors[i] };
+    }));
+  }
+
+  function BgView() { this._data = null; }
+  BgView.prototype.renderer = function() { var self = this; return { draw: function(target) { drawBg(self._data, target); } }; };
+  BgView.prototype.update = function(data) { this._data = data; };
+  BgView.prototype.priceValueBuilder = function() { return [0]; };
+  BgView.prototype.isWhitespace = function(row) { return !row.c; };
+  BgView.prototype.defaultOptions = function() { return { color: 'rgba(0,0,0,0)' }; };
+  function drawBg(data, target) {
+    if (!data || !data.visibleRange) return;
+    target.useBitmapCoordinateSpace(function(scope) {
+      var ctx = scope.context, hr = scope.horizontalPixelRatio, h = scope.bitmapSize.height, w = data.barSpacing * hr;
+      for (var i = data.visibleRange.from; i < data.visibleRange.to; i++) {
+        var b = data.bars[i]; if (!b) continue;
+        ctx.fillStyle = b.originalData.c;
+        ctx.fillRect(Math.round(b.x * hr - w / 2), 0, Math.ceil(w), h);
+      }
+    });
+  }
+  function addBackground(chart, bgItem) {
+    var ser = chart.addCustomSeries(new BgView(), { priceScaleId: 'vela-bg', priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+    chart.priceScale('vela-bg').applyOptions({ visible: false, scaleMargins: { top: 0, bottom: 0 } });
+    ser.setData(times.map(function(t, i) { return bgItem.colors[i] ? { time: t, c: bgItem.colors[i] } : { time: t }; }));
+  }
+
+  function addMarkers(pane, defaultSeries) {
+    var groups = {};
+    (visuals.markers || []).filter(function(m) { return m.pane === pane; }).forEach(function(m) {
+      var key = m.seriesId && seriesById[m.seriesId] ? m.seriesId : '__default';
+      groups[key] = (groups[key] || []).concat(m.items);
+    });
+    Object.keys(groups).forEach(function(key) {
+      var target = key === '__default' ? defaultSeries : seriesById[key];
+      if (!target) return;
+      var items = groups[key].slice().sort(function(a, b) { return a.i - b.i; }).map(function(m) {
+        var out = { time: times[m.i], position: m.position, shape: m.shape, color: m.color, size: m.size || 1 };
+        if (m.text) out.text = m.text;
+        if (m.price != null) out.price = m.price;
+        return out;
+      });
+      LightweightCharts.createSeriesMarkers(target, items);
+    });
+  }
+
+  // ── Leyenda por panel (título del indicador + series con su valor bajo el cursor) ──
+  function Legend(containerId, chart, title) {
+    var box = document.createElement('div');
+    box.className = 'legend';
+    if (title) { var t = document.createElement('div'); t.className = 'legend-title'; t.textContent = title; box.appendChild(t); }
+    var items = [];
+    var el = document.getElementById(containerId);
+    this.add = function(name, color, ser, colors) {
+      var row = document.createElement('div'); row.className = 'legend-row';
+      var sw = document.createElement('span'); sw.className = 'sw';
+      sw.style.background = color || (colors && colors.filter(Boolean).slice(-1)[0]) || BORDER;
+      var nm = document.createElement('span'); nm.textContent = name;
+      var val = document.createElement('span'); val.className = 'val';
+      row.appendChild(sw); row.appendChild(nm); row.appendChild(val); box.appendChild(row);
+      items.push({ ser: ser, val: val, sw: sw, colors: colors });
+    };
+    function fmt(v) { return v == null || isNaN(v) ? '' : Math.abs(v) >= 1000 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(2) : v.toFixed(4); }
+    function show(param) {
+      items.forEach(function(it) {
+        var d = param && param.seriesData ? param.seriesData.get(it.ser) : null;
+        if (!d) { var all = it.ser.data(); for (var k = all.length - 1; k >= 0 && !d; k--) if (all[k].value != null) d = all[k]; }
+        it.val.textContent = d ? fmt(d.value) : '';
+        if (it.colors && d && d.color) it.sw.style.background = d.color;
+      });
+    }
+    this.mount = function() {
+      if (!title && !items.length) return;
+      el.appendChild(box);
+      show(null);
+      chart.subscribeCrosshairMove(function(param) { show(param && param.time !== undefined ? param : null); });
+    };
   }
 
   var UP = ${jsString(theme.up)};
   var DOWN = ${jsString(theme.down)};
+  var legendMain = new Legend('main-chart', mainChart, (visuals.legend || {}).overlay);
+
+  (visuals.backgrounds || []).filter(function(b) { return b.pane === 'overlay'; }).forEach(function(b) { addBackground(mainChart, b); });
+  (visuals.fills || []).filter(function(f) { return f.pane === 'overlay'; }).forEach(function(f) { addFill(mainChart, f); });
+
+  var whitespace = times.slice(ohlcv.length).map(function(t) { return { time: t }; });
+  var candles = ohlcv;
+  if (visuals.barColors) {
+    candles = ohlcv.map(function(c, i) { var col = visuals.barColors[i]; return col ? Object.assign({}, c, { color: col, borderColor: col, wickColor: col }) : c; });
+  }
   var priceSeries;
   var candleType = ${jsString(candleType)};
   if (candleType === 'bar') {
     priceSeries = mainChart.addSeries(LightweightCharts.BarSeries, { upColor: UP, downColor: DOWN });
-    priceSeries.setData(ohlcv);
+    priceSeries.setData(candles.concat(whitespace));
   } else if (candleType === 'line') {
     priceSeries = mainChart.addSeries(LightweightCharts.LineSeries, { color: UP });
-    priceSeries.setData(ohlcv.map(function(c) { return { time: c.time, value: c.close }; }));
+    priceSeries.setData(ohlcv.map(function(c) { return { time: c.time, value: c.close }; }).concat(whitespace));
   } else if (candleType === 'area') {
-    priceSeries = mainChart.addSeries(LightweightCharts.AreaSeries, { lineColor: UP, topColor: UP + '66', bottomColor: UP + '00' });
-    priceSeries.setData(ohlcv.map(function(c) { return { time: c.time, value: c.close }; }));
+    priceSeries = mainChart.addSeries(LightweightCharts.AreaSeries, { lineColor: UP, topColor: fade(UP, 0.4), bottomColor: fade(UP, 0) });
+    priceSeries.setData(ohlcv.map(function(c) { return { time: c.time, value: c.close }; }).concat(whitespace));
   } else if (candleType === 'baseline') {
     priceSeries = mainChart.addSeries(LightweightCharts.BaselineSeries, { baseValue: { type: 'price', price: ohlcv[0].close } });
-    priceSeries.setData(ohlcv.map(function(c) { return { time: c.time, value: c.close }; }));
+    priceSeries.setData(ohlcv.map(function(c) { return { time: c.time, value: c.close }; }).concat(whitespace));
   } else {
     priceSeries = mainChart.addSeries(LightweightCharts.CandlestickSeries, { upColor: UP, downColor: DOWN, borderUpColor: UP, borderDownColor: DOWN, wickUpColor: UP, wickDownColor: DOWN });
-    priceSeries.setData(ohlcv);
+    priceSeries.setData(candles.concat(whitespace));
   }
 
   ${showVolume ? `
@@ -123,31 +308,40 @@ function renderStandardChart(
     color: 'rgba(38,166,154,0.3)',
     priceFormat: { type: 'volume' },
     priceScaleId: 'volume',
+    lastValueVisible: false,
+    priceLineVisible: false,
   });
-  mainChart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+  mainChart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
   volumeSeries.setData(ohlcv.filter(function(c) { return c.volume != null; }).map(function(c) {
-    return { time: c.time, value: c.volume, color: c.close >= c.open ? UP + '4d' : DOWN + '4d' };
+    return { time: c.time, value: c.volume, color: fade(c.close >= c.open ? UP : DOWN, 0.28) };
   }));
   ` : ''}
 
-  overlaySeries.forEach(function(s) { plotAligned(mainChart, s); });
+  overlaySeries.forEach(function(s) { plotAligned(mainChart, s, legendMain); });
+  addMarkers('overlay', priceSeries);
+  legendMain.mount();
 
   mainChart.timeScale().fitContent();
 
-  ${layout !== 'single' ? `
-  var panel1Chart = LightweightCharts.createChart(document.getElementById('panel1-chart'), chartOptions);
-  window.__charts.push(panel1Chart);
-  panel1Chart.timeScale().applyOptions({ visible: ${layout !== 'triple'} });
-  panel1Series.forEach(function(s) { plotAligned(panel1Chart, s); });
-  panel1Chart.timeScale().fitContent();
-  ` : ''}
+  function buildPanel(id, list, timeVisible, title, withVisuals) {
+    var chart = LightweightCharts.createChart(document.getElementById(id), chartOptions);
+    window.__charts.push(chart);
+    chart.timeScale().applyOptions({ visible: timeVisible });
+    var legend = new Legend(id, chart, title);
+    if (withVisuals) {
+      (visuals.backgrounds || []).filter(function(b) { return b.pane === 'panel'; }).forEach(function(b) { addBackground(chart, b); });
+      (visuals.fills || []).filter(function(f) { return f.pane === 'panel'; }).forEach(function(f) { addFill(chart, f); });
+    }
+    var first = null;
+    list.forEach(function(s) { var ser = plotAligned(chart, s, legend); first = first || ser; });
+    if (withVisuals && first) addMarkers('panel', first);
+    legend.mount();
+    chart.timeScale().fitContent();
+    return chart;
+  }
 
-  ${layout === 'triple' ? `
-  var panel2Chart = LightweightCharts.createChart(document.getElementById('panel2-chart'), chartOptions);
-  window.__charts.push(panel2Chart);
-  panel2Series.forEach(function(s) { plotAligned(panel2Chart, s); });
-  panel2Chart.timeScale().fitContent();
-  ` : ''}
+  ${layout !== 'single' ? `var panel1Chart = buildPanel('panel1-chart', panel1Series, ${layout !== 'triple'}, (visuals.legend || {}).panel, true);` : ''}
+  ${layout === 'triple' ? `var panel2Chart = buildPanel('panel2-chart', panel2Series, true, '', false);` : ''}
 
   ${layout !== 'single' ? `
   mainChart.timeScale().subscribeVisibleLogicalRangeChange(function(range) {
@@ -312,7 +506,7 @@ export function renderHtml(
   _plots: PlotConfig[],
   pointData?: PointData[],
   multiSeries?: MultiSeriesItem[],
-  _visuals?: ChartVisuals,
+  visuals?: ChartVisuals,
 ): string {
   const theme     = resolveTheme(config.theme, config);
   const bg        = theme.background;
@@ -337,7 +531,7 @@ export function renderHtml(
   } else if (multiSeries && multiSeries.length > 0 && ohlcv.length === 0) {
     chartScript = renderMultiSeriesChart(multiSeries, config, theme, bg, textColor, gridColor);
   } else {
-    chartScript = renderStandardChart(ohlcv, series, config, theme, bg, textColor, gridColor);
+    chartScript = renderStandardChart(ohlcv, series, config, theme, bg, textColor, gridColor, visuals);
     if (flexPanel1 > 0) extraPanels += `<div id="panel1-chart" class="chart-panel" style="flex:${flexPanel1}"></div>`;
     if (flexPanel2 > 0) extraPanels += `<div id="panel2-chart" class="chart-panel" style="flex:${flexPanel2}"></div>`;
   }
@@ -355,7 +549,13 @@ export function renderHtml(
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { background: ${bg}; color: ${textColor}; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; overflow: hidden; }
   #wrapper { display: flex; flex-direction: column; width: 100vw; width: 100dvw; height: 100vh; height: 100dvh; }
-  .chart-panel { width: 100%; min-height: 0; }
+  .chart-panel { width: 100%; min-height: 0; position: relative; }
+  .chart-panel + .chart-panel { border-top: 1px solid ${theme.border}; }
+  .legend { position: absolute; top: 6px; left: 10px; z-index: 3; pointer-events: none; font-size: 12px; line-height: 1.5; padding: 4px 8px; border-radius: 4px; background: ${bg}cc; }
+  .legend-title { font-weight: 600; opacity: 0.9; }
+  .legend-row { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .legend .sw { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+  .legend .val { opacity: 0.75; font-variant-numeric: tabular-nums; }
   #header { height: 36px; padding: 0 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid ${theme.border}; flex-shrink: 0; }
   #header .symbol { font-size: 15px; font-weight: 600; }
   #header .tf { font-size: 13px; opacity: 0.6; }
@@ -395,8 +595,8 @@ export function renderHtml(
       case 'area':
         ser = chart.addSeries(LightweightCharts.AreaSeries, {
           lineColor: color,
-          topColor: color + '66',
-          bottomColor: color + '00',
+          topColor: fade(color, 0.4),
+          bottomColor: fade(color, 0),
           lineWidth: 2,
           title: title,
         });
@@ -411,8 +611,8 @@ export function renderHtml(
         ser = chart.addSeries(LightweightCharts.BaselineSeries, {
           baseValue: { type: 'price', price: baseValue },
           topLineColor: color,
-          topFillColor1: color + '47',
-          topFillColor2: color + '0d',
+          topFillColor1: fade(color, 0.28),
+          topFillColor2: fade(color, 0.05),
           bottomLineColor: '#ef5350',
           bottomFillColor1: 'rgba(239,83,80,0.05)',
           bottomFillColor2: 'rgba(239,83,80,0.28)',
@@ -428,6 +628,16 @@ export function renderHtml(
     }
     if (pf) ser.applyOptions({ priceFormat: pf });
     return ser;
+  }
+
+  // Color con opacidad multiplicada por k (acepta #rgb, #rrggbb, #rrggbbaa y rgb()/rgba()).
+  function fade(c, k) {
+    var r, g, b, a = 1, m;
+    if ((m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(c))) { var n = parseInt(m[1], 16); r = n >> 16; g = (n >> 8) & 255; b = n & 255; if (m[2]) a = parseInt(m[2], 16) / 255; }
+    else if ((m = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(c))) { r = parseInt(m[1] + m[1], 16); g = parseInt(m[2] + m[2], 16); b = parseInt(m[3] + m[3], 16); }
+    else if ((m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/.exec(c))) { r = +m[1]; g = +m[2]; b = +m[3]; if (m[4] != null) a = +m[4]; }
+    else return c;
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + (+(a * k).toFixed(3)) + ')';
   }
 
   window.__charts = [];
