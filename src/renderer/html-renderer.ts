@@ -118,17 +118,31 @@ function renderStandardChart(
 
   // Serie alineada a times: el warm-up (NaN/null) se emite como whitespace ({ time })
   // para que todos los paneles tengan los mismos índices lógicos y el scroll quede sincronizado.
+  // En líneas, LWC pinta cada tramo con el color de su punto inicial y une los huecos: el punto
+  // anterior a un hueco se vuelve transparente (corta la línea, como plot.style_linebr) y el color
+  // por barra se toma de la barra siguiente (en Pine el color de la barra i es el del tramo que llega a i).
   function plotAligned(chart, s, legend) {
+    var segmented = (s.type || 'line') === 'line' && s.style !== 'circles';
+    var colorKey = s.type === 'area' ? 'lineColor' : 'color';
+    var n = s.data.length;
     var mapped = times.map(function(t, i) {
       var v = s.data[i];
       if (v == null || isNaN(v)) return { time: t };
       var point = { time: t, value: v };
-      if (s.colors && s.colors[i]) point.color = s.colors[i];
+      var col = s.colors ? s.colors[i] : null;
+      if (segmented) {
+        var nx = s.data[i + 1];
+        if (i + 1 < n && (nx == null || isNaN(nx))) col = 'rgba(0,0,0,0)';
+        else if (s.colors && i + 1 < n && s.colors[i + 1]) col = s.colors[i + 1];
+      }
+      if (col) point[colorKey] = col;
       return point;
     });
+    var lastV = s.data[ohlcv.length - 1];
+    var hasLast = lastV != null && !isNaN(lastV);
     var ser;
     if (s.style || s.lineWidth || s.lineStyle || s.histBase) {
-      var common = { title: '', priceLineVisible: false, lastValueVisible: true };
+      var common = { title: '', priceLineVisible: false, lastValueVisible: hasLast };
       var lw = s.lineWidth || 1;
       if (s.type === 'histogram') {
         ser = chart.addSeries(LightweightCharts.HistogramSeries, Object.assign(common, { color: s.color, base: s.histBase || 0 }));
@@ -145,14 +159,14 @@ function renderStandardChart(
       }
     } else {
       ser = addTypedSeries(chart, s.type, s.color, '', mapped);
-      ser.applyOptions({ priceLineVisible: false });
+      ser.applyOptions({ priceLineVisible: false, lastValueVisible: hasLast });
     }
     ser.setData(mapped);
     (s.priceLines || []).forEach(function(pl) {
       ser.createPriceLine({ price: pl.price, color: pl.color || BORDER, lineWidth: pl.lineWidth || 1, lineStyle: LINE_STYLE[pl.lineStyle || 'dashed'], axisLabelVisible: true, title: pl.title || '' });
     });
     if (s.id) seriesById[s.id] = ser;
-    if (legend) legend.add(s.name, s.colors ? null : s.color, ser, s.colors);
+    if (legend) legend.add(s.name, s.colors ? null : s.color, ser, s);
     return ser;
   }
   var seriesById = {};
@@ -246,22 +260,24 @@ function renderStandardChart(
     if (title) { var t = document.createElement('div'); t.className = 'legend-title'; t.textContent = title; box.appendChild(t); }
     var items = [];
     var el = document.getElementById(containerId);
-    this.add = function(name, color, ser, colors) {
+    this.add = function(name, color, ser, s) {
       var row = document.createElement('div'); row.className = 'legend-row';
       var sw = document.createElement('span'); sw.className = 'sw';
-      sw.style.background = color || (colors && colors.filter(Boolean).slice(-1)[0]) || BORDER;
+      sw.style.background = color || (s.colors && s.colors.filter(Boolean).slice(-1)[0]) || BORDER;
       var nm = document.createElement('span'); nm.textContent = name;
       var val = document.createElement('span'); val.className = 'val';
       row.appendChild(sw); row.appendChild(nm); row.appendChild(val); box.appendChild(row);
-      items.push({ ser: ser, val: val, sw: sw, colors: colors });
+      items.push({ ser: ser, val: val, sw: sw, s: s });
     };
     function fmt(v) { return v == null || isNaN(v) ? '' : Math.abs(v) >= 1000 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(2) : v.toFixed(4); }
+    // Sin cursor: valor de la última vela (vacío si la serie es na ahí).
     function show(param) {
       items.forEach(function(it) {
         var d = param && param.seriesData ? param.seriesData.get(it.ser) : null;
-        if (!d) { var all = it.ser.data(); for (var k = all.length - 1; k >= 0 && !d; k--) if (all[k].value != null) d = all[k]; }
-        it.val.textContent = d ? fmt(d.value) : '';
-        if (it.colors && d && d.color) it.sw.style.background = d.color;
+        var v = d ? d.value : it.s.data[ohlcv.length - 1];
+        it.val.textContent = fmt(v);
+        var c = it.s.colors ? it.s.colors[d ? times.indexOf(param.time) : ohlcv.length - 1] : null;
+        if (c && c !== 'rgba(0,0,0,0)') it.sw.style.background = c;
       });
     }
     this.mount = function() {
@@ -312,6 +328,8 @@ function renderStandardChart(
     priceLineVisible: false,
   });
   mainChart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+  // El precio deja libre la franja inferior del volumen.
+  mainChart.priceScale('right').applyOptions({ scaleMargins: { top: 0.08, bottom: 0.2 } });
   volumeSeries.setData(ohlcv.filter(function(c) { return c.volume != null; }).map(function(c) {
     return { time: c.time, value: c.volume, color: fade(c.close >= c.open ? UP : DOWN, 0.28) };
   }));
@@ -327,6 +345,7 @@ function renderStandardChart(
     var chart = LightweightCharts.createChart(document.getElementById(id), chartOptions);
     window.__charts.push(chart);
     chart.timeScale().applyOptions({ visible: timeVisible });
+    chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.16, bottom: 0.06 } });
     var legend = new Legend(id, chart, title);
     if (withVisuals) {
       (visuals.backgrounds || []).filter(function(b) { return b.pane === 'panel'; }).forEach(function(b) { addBackground(chart, b); });
@@ -555,9 +574,9 @@ export function renderHtml(
   #wrapper { display: flex; flex-direction: column; width: 100vw; width: 100dvw; height: 100vh; height: 100dvh; }
   .chart-panel { width: 100%; min-height: 0; position: relative; }
   .chart-panel + .chart-panel { border-top: 1px solid ${theme.border}; }
-  .legend { position: absolute; top: 6px; left: 10px; z-index: 3; pointer-events: none; font-size: 12px; line-height: 1.5; padding: 4px 8px; border-radius: 4px; background: ${bg}cc; }
-  .legend-title { font-weight: 600; opacity: 0.9; }
-  .legend-row { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .legend { position: absolute; top: 6px; left: 10px; right: 110px; z-index: 3; pointer-events: none; font-size: 12px; line-height: 1.6; padding: 2px 6px; display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; text-shadow: 0 0 3px ${bg}, 0 0 6px ${bg}; }
+  .legend-title { font-weight: 600; opacity: 0.95; }
+  .legend-row { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
   .legend .sw { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
   .legend .val { opacity: 0.75; font-variant-numeric: tabular-nums; }
   #header { height: 36px; padding: 0 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid ${theme.border}; flex-shrink: 0; }
