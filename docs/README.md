@@ -4,9 +4,10 @@
 |---|---|
 | [context.md](context.md) | Propósito, audiencia, alcance y glosario |
 | [architecture.md](architecture.md) | Estado actual: componentes, flujo, dependencias e infraestructura |
-| [referencia-herramientas.md](referencia-herramientas.md) | Referencia de las 4 herramientas MCP, problemas frecuentes y límites (en inglés) |
+| [referencia-herramientas.md](referencia-herramientas.md) | Referencia de las 4 herramientas MCP (incluidos `drawings`, `trades` y `tradeSummary`), problemas frecuentes y límites (en inglés) |
 | [referencia-pine.md](referencia-pine.md) | Subconjunto de Pine Script v5 soportado: gramática, funciones `ta.*`/`math.*`, salidas, límites y diferencias con Pine |
 | [adr/0001-interprete-pine-por-ast.md](adr/0001-interprete-pine-por-ast.md) | Decisión: intérprete de Pine por AST, barra por barra |
+| [adr/0002-dibujos-con-primitives.md](adr/0002-dibujos-con-primitives.md) | Decisión: dibujos y operaciones con la API de primitives de Lightweight Charts |
 | [arquitectura.trama](arquitectura.trama) | Fuente del diagrama de arquitectura (imagen en `img/`) |
 | [analisis/2026-12-31-auditoria-seguridad.md](analisis/2026-12-31-auditoria-seguridad.md) | Auditoría de seguridad, hallazgos y correcciones |
 | [analisis/2026-12-31-osv-scanner.md](analisis/2026-12-31-osv-scanner.md) | Resultado de OSV-Scanner y `pnpm audit` |

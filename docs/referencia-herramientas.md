@@ -115,6 +115,58 @@ Supported `ta.*` functions: `sma`, `ema`, `rma`, `wma`, `vwma`, `rsi`, `macd`, `
 
 Series `type`: `"line"` (default), `"area"`, `"histogram"`, `"baseline"`.
 
+#### Drawings and trades
+
+Standard (OHLCV) charts accept two extra arrays that draw analysis and trades on the price pane. Coordinates use **time** (same format as the candles: Unix seconds, Unix milliseconds or an ISO 8601 date) and **price**. Everything follows zoom, scroll and the theme colors, and the pane autoscales to include drawings and trade boxes in the visible range (except `hline`).
+
+`drawings` (max 200):
+
+| `type` | Fields | Rendering |
+|--------|--------|-----------|
+| `hline` | `price`, `label?`, `color?`, `style?` (`solid`/`dashed`/`dotted`), `width?` (1–10) | Native price line with the label on the line and the price on the axis |
+| `trendline` | `from{time,price}`, `to{time,price}`, `extend?` (`none`/`right`/`both`), `label?`, `color?`, `style?`, `width?` | Line between two points (ray with `right`, infinite with `both`); label along the line |
+| `rect` / `zone` | `from`, `to` (opposite corners), `label?`, `color?`, `fillOpacity?` (0–1, default 0.15), `extend?` (`none`/`right`) | Filled zone (supply/demand, range) under the candles |
+| `fib` | `from` (level 1), `to` (level 0), `levels?` (default `[0, .236, .382, .5, .618, .786, 1]`, −10…10), `color?`, `extend?` | Retracement: level *L* is at `to.price − (to.price − from.price) · L`; each level shows `ratio (price)` |
+| `label` / `note` | `time`, `price`, `text`, `color?` (background), `position?` (`above`/`below`/`at`) | Text box with a pointer to the point |
+| `marker` | `time`, `shape?` (`arrowUp`/`arrowDown`/`circle`/`square`), `position?` (`above`/`below`/`at`), `price?`, `text?`, `color?` | Native series marker, snapped to the candle containing `time` |
+
+`trades` (max 500):
+
+| Field | Notes |
+|-------|-------|
+| `side` | `"long"` or `"short"` |
+| `entry` | `{ time, price }`; `price > 0` |
+| `exit?` | `{ time, price }`, strictly after `entry.time`. Omit for an open position |
+| `stopLoss?` / `takeProfit?` | Must be on the correct side: long → SL below and TP above the entry; short → the opposite |
+| `qty?` | Position size; enables absolute P&L |
+| `label?` | Entry label (default `Long`/`Short`) |
+| `bars?` | Box width in bars when there is no exit (default: up to the last candle) |
+
+Each trade draws: native arrows on the entry and exit candles, an entry label (`Long 84.22 ×100`), a **position box** from entry to exit with the TP zone (green) and the SL zone (red), TP/SL labels with their distance in %, `R:R 1:2.5` on the entry line and, when closed, a dashed entry→exit line colored by result with `Exit 99.04 · +17.60% · +1482.00 · +2.50R` (P&L in %, absolute with `qty`, R multiple with `stopLoss`). Labels that do not fit in a narrow box are hidden until you zoom in, and labels avoid overlapping each other. `options.tradeSummary: true` adds a card (placed in the corner with fewest candles) with trades, won/lost, win rate, total P&L (sum of % of closed trades; absolute when `qty` is given) and average R.
+
+```json
+{
+  "symbol": "BTC/USDT", "timeframe": "1d",
+  "ohlcv": [...],
+  "drawings": [
+    { "type": "hline", "price": 87.89, "label": "Resistance", "color": "#ef5350", "style": "dashed" },
+    { "type": "trendline", "from": { "time": "2024-01-26", "price": 53.12 }, "to": { "time": "2024-04-27", "price": 58.18 }, "extend": "right", "label": "Uptrend" },
+    { "type": "zone", "from": { "time": 1705881600, "price": 53.12 }, "to": { "time": 1706918400, "price": 56.31 }, "extend": "right", "label": "Demand", "color": "#26a69a" },
+    { "type": "fib", "from": { "time": "2024-01-26", "price": 53.12 }, "to": { "time": "2024-03-21", "price": 87.89 }, "extend": "right" },
+    { "type": "label", "time": "2024-03-21", "price": 87.89, "text": "Swing high", "position": "above" },
+    { "type": "marker", "time": "2024-04-27", "shape": "arrowUp", "text": "Higher low" }
+  ],
+  "trades": [
+    { "side": "long", "entry": { "time": "2024-02-02", "price": 84.22 }, "exit": { "time": "2024-02-15", "price": 99.04 },
+      "stopLoss": 78.29, "takeProfit": 99.04, "qty": 100 },
+    { "side": "short", "entry": { "time": "2024-03-27", "price": 116.21 }, "stopLoss": 121.09, "takeProfit": 106.45 }
+  ],
+  "options": { "theme": "vela-dark", "tradeSummary": true }
+}
+```
+
+Errors are returned as `isError` with a clear message: SL/TP on the wrong side, exit not after entry, invalid times, a trade or `marker` outside the candle range, or drawings on non-OHLCV charts. Texts are limited to 80 characters (control and bidi characters are stripped) and are painted as plain canvas text, never as HTML.
+
 #### Options
 
 ```json
@@ -141,6 +193,7 @@ Series `type`: `"line"` (default), `"area"`, `"histogram"`, `"baseline"`.
 | `outputFormat` | `["html"]` (default) | Add `"png"` or `"jpg"` — requires `ENABLE_SCREENSHOTS=true` |
 | `jpgQuality` | `0–100`, default `90` | Only with `"jpg"` |
 | `width` / `height` | pixels, default `1920×1080` | Screenshot viewport only; HTML is always responsive |
+| `tradeSummary` | `true`, `false` (default) | With `trades`: summary card (trades, won/lost, win rate, total P&L, average R) |
 
 #### Response
 
@@ -155,9 +208,15 @@ Series `type`: `"line"` (default), `"area"`, `"histogram"`, `"baseline"`.
     { "time": 1704484800, "type": "BUY", "indicator": "RSI", "reason": "RSI crossed above 30", "price": 49400, "strength": 0.7 }
   ],
   "parseInfo": "Parsed 120 rows from CSV (2 skipped)  — only when ohlcvText is used",
+  "trades": [
+    { "side": "long", "outcome": "win", "rr": 2.5, "tpPct": 17.6, "slPct": 7.04, "pnlPct": 17.6, "pnlAbs": 1482, "rMultiple": 2.5 }
+  ],
+  "tradeSummary": { "trades": 2, "closed": 2, "open": 0, "winners": 1, "losers": 1, "breakeven": 0, "winRate": 50, "totalPnlPct": 13.4, "totalPnlAbs": 994, "avgR": 0.75 },
   "renderTime": 4
 }
 ```
+
+`trades` and `tradeSummary` appear only when `trades` is given (`outcome`: `win`, `loss`, `breakeven` or `open`; fields are `null` when they do not apply).
 
 `html` is a complete standalone file — save as `.html` and open in any browser. No server needed.
 
@@ -341,6 +400,7 @@ Add `priceFormat: { "type": "price", "precision": 0, "minMove": 1 }` to each ser
 
 - **Pine Script is a subset**, not the TradingView runtime: no user functions, loops, `switch`, arrays/matrices, `request.*`, strategies or drawings (`line`, `label`, `box`, `table`). See [referencia-pine.md](referencia-pine.md#diferencias-con-pine-real).
 - **GCS is not tested against a real bucket.** It needs `@google-cloud/storage`, which is not installed by default. S3 and R2 are tested against the local Garage.
+- **Drawings are static**: they are drawn from the tool input and cannot be moved or edited in the browser. Pine drawing objects (`line.new`, `box.new`, `label.new`) are not supported yet; use `drawings` instead.
 - **Stateless transport**: one shared transport instance, so there are no MCP sessions and no server-initiated notifications.
 
 ---

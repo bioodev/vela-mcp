@@ -162,7 +162,7 @@ Todos los errores de sintaxis y de ejecución llevan el número de línea: `Lín
 
 ## Diferencias con Pine real
 
-- **No soportado**: funciones de usuario (`f(x) => …`), `for`/`while`, `switch`, `if` como expresión, arrays, matrices y mapas, `type`/`method`/`import`, `request.security` y otros `request.*`, `strategy.*`, dibujos (`line.*`, `label.*`, `box.*`, `table.*`, `polyline.*`), `plotchar`, `plotcandle`, `plotbar`, rellenos con degradado de `fill()`, `options=[…]` en los inputs y variables de sesión o calendario (`dayofweek`, `session.*`…).
+- **No soportado**: funciones de usuario (`f(x) => …`), `for`/`while`, `switch`, `if` como expresión, arrays, matrices y mapas, `type`/`method`/`import`, `request.security` y otros `request.*`, `strategy.*`, dibujos (`line.*`, `label.*`, `box.*`, `table.*`, `polyline.*`; pendiente: mapearlos a la capa de `drawings` de `generate_chart`, que ya los cubre desde la llamada, ver [ADR 0002](adr/0002-dibujos-con-primitives.md)), `plotchar`, `plotcandle`, `plotbar`, rellenos con degradado de `fill()`, `options=[…]` en los inputs y variables de sesión o calendario (`dayofweek`, `session.*`…).
 - **Una sola serie de velas**: no hay otros símbolos ni marcos temporales.
 - **Tipos laxos**: no hay comprobación de tipos `simple`/`series`; un booleano en aritmética vale 0 o 1.
 - **`and`/`or` no son perezosos** (en Pine v6 sí).
