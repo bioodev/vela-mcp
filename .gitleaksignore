@@ -1,0 +1,9 @@
+# Clave de ejemplo del Garage local en .env.example (patrón GK0123.../0123...), la misma que
+# importa scripts/garage-init.sh. No es un secreto: falso positivo comprobado.
+# Fingerprint del historial reescrito (commit inicial).
+64a683e4946ce33c75aa5caf59c81359edeab41d:.env.example:generic-api-key:33
+
+# Misma clave de ejemplo en el árbol de trabajo actual (.env.example, tras añadir variables nuevas).
+.env.example:generic-api-key:48
+# .env local (no versionado, copia de .env.example con la clave de ejemplo del Garage).
+.env:generic-api-key:33
