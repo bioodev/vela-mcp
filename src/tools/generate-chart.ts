@@ -79,6 +79,9 @@ const OptionsSchema = z.object({
     'percentage: % change from the first visible bar. ' +
     'indexed100: all series normalized to 100 at the first bar — ideal for comparing relative performance across different scales.',
   ),
+  locale: z.enum(['es', 'en'], { error: 'options.locale must be "es" or "en"' }).optional().describe(
+    'Language of the texts the system generates (trade summary, Exit/TP/SL labels, default Long/Short, download button, badges) and number format ' +
+    '(es: decimal comma; en: decimal point; also the price axis and time axis). Texts you pass (labels, titles, series names) are never translated. Default: "es"'),
   tradeSummary: z.boolean().optional().describe(
     'With trades: draw a summary card (trades, won/lost, win rate, total P&L in % and absolute when qty is given, average R). Default: false',
   ),
@@ -274,6 +277,7 @@ export function registerGenerateChart(server: McpServer): void {
             up: theme.up,
             down: theme.down,
             tradeSummary: parsed.options?.tradeSummary,
+            locale: parsed.options?.locale,
           });
         } catch (err) {
           if (!(err instanceof OverlayError)) throw err;

@@ -163,6 +163,18 @@ await check('trades + tradeSummary (estadísticas en la respuesta)', async () =>
   return `${detail} rr=${r.data.trades[1].rr.toFixed(2)}`;
 });
 
+await check('options.locale: español por defecto, inglés con locale en, inválido → error', async () => {
+  const args = { symbol: 'BTC/USDT', timeframe: '4h', ohlcv, options: { tradeSummary: true },
+    trades: [{ side: 'long', entry: { time: T(30), price: ohlcv[30].close }, exit: { time: T(45), price: ohlcv[45].close } }] };
+  const es = await call('generate_chart', args);
+  if (!es.data.html.includes('Resumen de operaciones') || !es.data.html.includes('Descargar como PNG') || es.data.html.includes('Trade summary')) throw new Error('el español por defecto no se aplica');
+  const en = await call('generate_chart', { ...args, options: { ...args.options, locale: 'en' } });
+  if (!en.data.html.includes('Trade summary') || !en.data.html.includes('Export as PNG') || en.data.html.includes('Resumen de operaciones')) throw new Error('locale en no se aplica');
+  const bad = await call('generate_chart', { ...args, options: { locale: 'fr' } });
+  if (!bad.isError || !/options\.locale must be/.test(JSON.stringify(bad.data))) throw new Error(JSON.stringify(bad.data).slice(0, 300));
+  return 'es / en / error ok';
+});
+
 await check('trades: SL del lado equivocado → error', async () => {
   const r = await call('generate_chart', { symbol: 'x', timeframe: 'y', ohlcv, trades: [{ side: 'long', entry: { time: T(10), price: 100 }, stopLoss: 101 }] });
   if (!r.isError || !/stopLoss must be below/.test(JSON.stringify(r.data))) throw new Error(JSON.stringify(r.data));

@@ -4,6 +4,7 @@
 import type { CandlestickData, ChartMarker } from '../types.js';
 import { cleanText, safeColor } from '../utils/sanitize.js';
 import { MAX_DRAW_TEXT, toUnixSeconds, type Drawing, type Trade } from './schema.js';
+import { dict, DEFAULT_LOCALE, formatAbs, type Locale } from '../i18n.js';
 import { fmtNum, fmtQty, fmtRR, fmtSigned, pricePrecision, summarizeTrades, tradeStats, type TradeStats, type TradeSummary } from './trades.js';
 
 export const DEFAULT_FIB_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
@@ -81,13 +82,12 @@ export function barIndex(times: number[], step: number, t: number): number | nul
 
 const txt = (s: string | undefined) => cleanText(s ?? '', MAX_DRAW_TEXT);
 const col = (c: string | undefined, fb: string) => safeColor(c, fb);
-const ratioKey = (r: number) => String(Number(r.toFixed(3)));
 
 export function buildOverlay(
   ohlcv: CandlestickData[],
   drawings: Drawing[] = [],
   trades: Trade[] = [],
-  opts: { up: string; down: string; tradeSummary?: boolean },
+  opts: { up: string; down: string; tradeSummary?: boolean; locale?: Locale },
 ): Overlay {
   if (ohlcv.length === 0) throw new OverlayError('drawings and trades require ohlcv or ohlcvText (standard charts only).');
   const times = ohlcv.map(c => c.time);
@@ -95,7 +95,10 @@ export function buildOverlay(
   const step = barStep(times);
   const closes = ohlcv.map(c => c.close).sort((a, b) => a - b);
   const prec = pricePrecision(closes[Math.floor(closes.length / 2)]);
-  const P = (v: number) => fmtNum(v, prec);
+  const loc = opts.locale ?? DEFAULT_LOCALE;
+  const T = dict(loc);
+  const P = (v: number) => fmtNum(v, prec, loc);
+  const ratioKey = (r: number) => formatAbs(Number(r.toFixed(3)), String(Number(r.toFixed(3))).split('.')[1]?.length ?? 0, loc);
   const sec = (t: number | string) => toUnixSeconds(t) as number; // validado en el esquema
   const L = (t: number | string) => toLogical(times, step, sec(t));
   const bar = (t: number | string, where: string) => {
@@ -139,7 +142,8 @@ export function buildOverlay(
           levels: levels.map(r => {
             const price = b - (b - a) * r;
             const key = ratioKey(r);
-            const c = d.color ? col(d.color, DEFAULT_LINE) : FIB_COLORS[key] ?? FIB_EXTRA[extra++ % FIB_EXTRA.length];
+            const colorKey = String(Number(r.toFixed(3)));
+            const c = d.color ? col(d.color, DEFAULT_LINE) : FIB_COLORS[colorKey] ?? FIB_EXTRA[extra++ % FIB_EXTRA.length];
             return { price, color: c, text: `${key} (${P(price)})` };
           }),
         });
@@ -181,7 +185,7 @@ export function buildOverlay(
     let i2 = iExit ?? (t.bars != null ? i1 + t.bars : n - 1);
     if (i2 <= i1) i2 = i1 + 1;
     seeX(i2);
-    const name = txt(t.label) || (long ? 'Long' : 'Short');
+    const name = txt(t.label) || (long ? T.long : T.short);
     markers.push({
       i: i1, shape: long ? 'arrowUp' : 'arrowDown', position: long ? 'belowBar' : 'aboveBar',
       color: long ? opts.up : opts.down,
@@ -194,19 +198,19 @@ export function buildOverlay(
     }
     let pnlText = '', pnlShort = '';
     if (s.pnlPct != null) {
-      pnlShort = fmtSigned(s.pnlPct, 2, '%');
-      pnlText = `Exit ${P(t.exit!.price)} · ${fmtSigned(s.pnlPct, 2, '%')}`;
-      if (s.pnlAbs != null) pnlText += ` · ${fmtSigned(s.pnlAbs, 2)}`;
-      if (s.rMultiple != null) pnlText += ` · ${fmtSigned(s.rMultiple, 2, 'R')}`;
+      pnlShort = fmtSigned(s.pnlPct, 2, '%', loc);
+      pnlText = `${T.exit} ${P(t.exit!.price)} · ${fmtSigned(s.pnlPct, 2, '%', loc)}`;
+      if (s.pnlAbs != null) pnlText += ` · ${fmtSigned(s.pnlAbs, 2, '', loc)}`;
+      if (s.rMultiple != null) pnlText += ` · ${fmtSigned(s.rMultiple, 2, 'R', loc)}`;
     }
     return {
       side: t.side, outcome: s.outcome, x1: i1, x2: i2,
       entry: t.entry.price, sl: t.stopLoss ?? null, tp: t.takeProfit ?? null,
       exitX: iExit, exitPrice: t.exit?.price ?? null,
-      tpText: t.takeProfit != null && s.tpPct != null ? `TP ${P(t.takeProfit)} (${fmtSigned(long ? s.tpPct : -s.tpPct, 2, '%')})` : '',
-      slText: t.stopLoss != null && s.slPct != null ? `SL ${P(t.stopLoss)} (${fmtSigned(long ? -s.slPct : s.slPct, 2, '%')})` : '',
-      rrText: s.rr != null ? fmtRR(s.rr) : '',
-      entryText: txt(`${name} ${P(t.entry.price)}${t.qty != null ? ` ×${fmtQty(t.qty)}` : ''}`),
+      tpText: t.takeProfit != null && s.tpPct != null ? `TP ${P(t.takeProfit)} (${fmtSigned(long ? s.tpPct : -s.tpPct, 2, '%', loc)})` : '',
+      slText: t.stopLoss != null && s.slPct != null ? `SL ${P(t.stopLoss)} (${fmtSigned(long ? -s.slPct : s.slPct, 2, '%', loc)})` : '',
+      rrText: s.rr != null ? fmtRR(s.rr, loc) : '',
+      entryText: txt(`${name} ${P(t.entry.price)}${t.qty != null ? ` ×${fmtQty(t.qty, loc)}` : ''}`),
       pnlText, pnlShort,
     };
   });
@@ -216,14 +220,14 @@ export function buildOverlay(
   if (opts.tradeSummary && summary) {
     const tone = (v: number | null): 'up' | 'down' | '' => (v == null || v === 0 ? '' : v > 0 ? 'up' : 'down');
     const rows: Array<{ k: string; v: string; tone: 'up' | 'down' | '' }> = [
-      { k: 'Trades', v: `${summary.trades}${summary.open ? ` (${summary.open} open)` : ''}`, tone: '' },
-      { k: 'Won / lost', v: `${summary.winners} / ${summary.losers}${summary.breakeven ? ` / ${summary.breakeven} BE` : ''}`, tone: '' },
-      { k: 'Win rate', v: summary.winRate == null ? '—' : `${summary.winRate.toFixed(1)}%`, tone: '' },
-      { k: 'Total P&L', v: fmtSigned(summary.totalPnlPct, 2, '%'), tone: tone(summary.totalPnlPct) },
+      { k: T.trades, v: `${summary.trades}${summary.open ? ` (${T.tradesOpen(summary.open)})` : ''}`, tone: '' },
+      { k: T.wonLost, v: `${summary.winners} / ${summary.losers}${summary.breakeven ? ` / ${T.breakeven(summary.breakeven)}` : ''}`, tone: '' },
+      { k: T.winRate, v: summary.winRate == null ? '—' : `${fmtNum(summary.winRate, 1, loc)}%`, tone: '' },
+      { k: T.totalPnl, v: fmtSigned(summary.totalPnlPct, 2, '%', loc), tone: tone(summary.totalPnlPct) },
     ];
-    if (summary.totalPnlAbs != null) rows.push({ k: 'Total P&L (abs)', v: fmtSigned(summary.totalPnlAbs, 2), tone: tone(summary.totalPnlAbs) });
-    if (summary.avgR != null) rows.push({ k: 'Avg R', v: fmtSigned(summary.avgR, 2, 'R'), tone: tone(summary.avgR) });
-    summaryPayload = { title: 'Trade summary', rows };
+    if (summary.totalPnlAbs != null) rows.push({ k: T.totalPnlAbs, v: fmtSigned(summary.totalPnlAbs, 2, '', loc), tone: tone(summary.totalPnlAbs) });
+    if (summary.avgR != null) rows.push({ k: T.avgR, v: fmtSigned(summary.avgR, 2, 'R', loc), tone: tone(summary.avgR) });
+    summaryPayload = { title: T.summaryTitle, rows };
   }
 
   return {

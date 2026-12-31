@@ -3,6 +3,7 @@ import { resolveTheme, type Theme } from '../themes.js';
 import { escapeHtml, jsString, safeColor, safeJson } from '../utils/sanitize.js';
 import type { OverlayPayload } from '../drawings/overlay.js';
 import { DRAWINGS_JS } from './drawings-script.js';
+import { dict, DEFAULT_LOCALE, type Locale } from '../i18n.js';
 
 // Versión fijada con Subresource Integrity: si el CDN sirve otro contenido, el navegador lo rechaza.
 export const LIGHTWEIGHT_CHARTS_CDN =
@@ -106,6 +107,7 @@ function renderStandardChart(
 
   var chartOptions = {
     autoSize: true,
+    localization: LOCALIZATION,
     layout: { background: { type: 'solid', color: ${jsString(bg)} }, textColor: ${jsString(textColor)} },
     grid: { vertLines: { color: ${jsString(gridColor)} }, horzLines: { color: ${jsString(gridColor)} } },
     crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
@@ -272,7 +274,7 @@ function renderStandardChart(
       row.appendChild(sw); row.appendChild(nm); row.appendChild(val); box.appendChild(row);
       items.push({ ser: ser, val: val, sw: sw, s: s });
     };
-    function fmt(v) { return v == null || isNaN(v) ? '' : Math.abs(v) >= 1000 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(2) : v.toFixed(4); }
+    function fmt(v) { return v == null || isNaN(v) ? '' : velaNum(v, Math.abs(v) >= 1000 ? 0 : Math.abs(v) >= 1 ? 2 : 4); }
     // Sin cursor: valor de la última vela (vacío si la serie es na ahí).
     function show(param) {
       items.forEach(function(it) {
@@ -394,6 +396,7 @@ function renderYieldCurveChart(
 
   var yieldChart = LightweightCharts.createYieldCurveChart(document.getElementById('main-chart'), {
     autoSize: true,
+    localization: LOCALIZATION,
     layout: { background: { type: 'solid', color: ${jsString(bg)} }, textColor: ${jsString(textColor)} },
     grid: { vertLines: { color: ${jsString(gridColor)} }, horzLines: { color: ${jsString(gridColor)} } },
     leftPriceScale: { visible: false },
@@ -429,8 +432,8 @@ function renderYieldCurveChart(
   // Etiqueta de cada plazo (1M, 6M, 2Y…) como marcador de tamaño 0 (solo texto). Los plazos cortos quedan
   // muy juntos: solo se rotulan los que distan al menos 26 px del anterior rotulado.
   function tenorLabel(m) {
-    if (m < 12 || m % 12 !== 0) return m + 'M';
-    return (m / 12) + 'Y';
+    if (m < 12 || m % 12 !== 0) return m + ${jsString(dict(config.locale).tenorMonth)};
+    return (m / 12) + ${jsString(dict(config.locale).tenorYear)};
   }
   var tenorMarkers = LightweightCharts.createSeriesMarkers(mainLine, []);
   function refreshTenorMarkers() {
@@ -469,6 +472,7 @@ function renderOptionsChart(
 
   var optChart = LightweightCharts.createOptionsChart(document.getElementById('main-chart'), {
     autoSize: true,
+    localization: LOCALIZATION,
     layout: { background: { type: 'solid', color: ${jsString(bg)} }, textColor: ${jsString(textColor)} },
     grid: { vertLines: { color: ${jsString(gridColor)} }, horzLines: { color: ${jsString(gridColor)} } },
     leftPriceScale: { visible: false },
@@ -506,6 +510,7 @@ function renderMultiSeriesChart(
 
   var chart = LightweightCharts.createChart(document.getElementById('main-chart'), {
     autoSize: true,
+    localization: LOCALIZATION,
     layout: { background: { type: 'solid', color: ${jsString(bg)} }, textColor: ${jsString(textColor)} },
     grid: { vertLines: { color: ${jsString(gridColor)} }, horzLines: { color: ${jsString(gridColor)} } },
     crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
@@ -565,10 +570,12 @@ export function renderHtml(
     if (flexPanel2 > 0) extraPanels += `<div id="panel2-chart" class="chart-panel" style="flex:${flexPanel2}"></div>`;
   }
 
-  const chartTypeLabel = chartType === 'yield-curve' ? 'Yield Curve' : chartType === 'options' ? 'Options' : '';
+  const locale: Locale = config.locale ?? DEFAULT_LOCALE;
+  const T = dict(locale);
+  const chartTypeLabel = chartType === 'yield-curve' ? T.badgeYield : chartType === 'options' ? T.badgeOptions : '';
 
   return `<!DOCTYPE html>
-<html>
+<html lang="${locale}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -602,7 +609,7 @@ export function renderHtml(
     <span class="tf">${escapeHtml(config.timeframe)}</span>
     ${chartTypeLabel ? `<span class="type-badge">${chartTypeLabel}</span>` : ''}
     <span class="spacer"></span>
-    <button id="btn-export" title="Export as PNG">
+    <button id="btn-export" title="${escapeHtml(T.exportTitle)}">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
         <path d="M8 2v8M5 7l3 3 3-3M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/>
       </svg>
@@ -668,6 +675,15 @@ export function renderHtml(
     else return c;
     return 'rgba(' + r + ',' + g + ',' + b + ',' + (+(a * k).toFixed(3)) + ')';
   }
+
+  // Idioma: separador decimal y fechas del eje según options.locale (el eje de precios usa la misma coma que las etiquetas).
+  var LOCALE_TAG = ${jsString(T.tag)};
+  var velaFormats = {};
+  function velaNum(v, digits) {
+    var f = velaFormats[digits] || (velaFormats[digits] = new Intl.NumberFormat(LOCALE_TAG, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false, signDisplay: 'negative' }));
+    return f.format(v);
+  }
+  var LOCALIZATION = { locale: LOCALE_TAG, priceFormatter: function(p) { var a = Math.abs(p); return velaNum(p, a >= 1 ? 2 : a >= 0.01 ? 4 : 6); } };
 
   window.__charts = [];
   ${chartScript}

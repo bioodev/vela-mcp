@@ -1,4 +1,5 @@
 // Cálculo de operaciones: R:R, distancias de TP/SL, P&L y resumen. Puro y probado en tests/.
+import { DEFAULT_LOCALE, formatAbs, type Locale } from '../i18n.js';
 import type { Trade } from './schema.js';
 
 export interface TradeStats {
@@ -76,7 +77,7 @@ export function summarizeTrades(stats: TradeStats[]): TradeSummary {
   };
 }
 
-// ── Formato de textos (punto decimal, como el eje de precios) ────────────────
+// ── Formato de textos (separador decimal según el idioma; mismo criterio que el eje de precios) ──
 const MINUS = '−';
 
 /** Decimales para precios según la magnitud típica de la serie. */
@@ -87,22 +88,25 @@ export function pricePrecision(sample: number): number {
   return 6;
 }
 
-export function fmtNum(v: number, digits = 2): string {
-  const s = Math.abs(v).toFixed(digits);
-  return v < 0 && Number(s) !== 0 ? MINUS + s : s;
+export function fmtNum(v: number, digits = 2, locale: Locale = DEFAULT_LOCALE): string {
+  const s = formatAbs(v, digits, locale);
+  return v < 0 && Number(Math.abs(v).toFixed(digits)) !== 0 ? MINUS + s : s;
 }
 
-export function fmtSigned(v: number, digits = 2, suffix = ''): string {
-  const s = Math.abs(v).toFixed(digits);
-  if (Number(s) === 0) return s + suffix;
+export function fmtSigned(v: number, digits = 2, suffix = '', locale: Locale = DEFAULT_LOCALE): string {
+  const s = formatAbs(v, digits, locale);
+  if (Number(Math.abs(v).toFixed(digits)) === 0) return s + suffix;
   return (v > 0 ? '+' : MINUS) + s + suffix;
 }
 
-/** «R:R 1:2.5» (hasta dos decimales, sin ceros sobrantes). */
-export function fmtRR(rr: number): string {
-  return `R:R 1:${Number(rr.toFixed(2))}`;
+/** «R:R 1:2,5» (hasta dos decimales, sin ceros sobrantes). */
+export function fmtRR(rr: number, locale: Locale = DEFAULT_LOCALE): string {
+  const r = Number(rr.toFixed(2));
+  return `R:R 1:${Number.isInteger(r) ? String(r) : formatAbs(r, String(r).split('.')[1].length, locale)}`;
 }
 
-export function fmtQty(q: number): string {
-  return Number.isInteger(q) ? String(q) : String(Number(q.toFixed(6)));
+export function fmtQty(q: number, locale: Locale = DEFAULT_LOCALE): string {
+  if (Number.isInteger(q)) return String(q);
+  const r = Number(q.toFixed(6));
+  return Number.isInteger(r) ? String(r) : formatAbs(r, String(r).split('.')[1].length, locale);
 }

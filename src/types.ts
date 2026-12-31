@@ -90,6 +90,7 @@ export interface ChartConfig {
   outputFormat?: ('html' | 'png' | 'jpg')[];
   jpgQuality?: number;
   priceScale?: 'normal' | 'logarithmic' | 'percentage' | 'indexed100';
+  locale?: 'es' | 'en';
 }
 
 export interface ChartResult {

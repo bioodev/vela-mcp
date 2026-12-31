@@ -103,7 +103,8 @@ describe('cálculo de R:R, P&L y resumen', () => {
     approx(s.rr, 2.5); approx(s.tpPct, 10); approx(s.slPct, 4);
     approx(s.pnlPct, 10); approx(s.pnlAbs, 100); approx(s.rMultiple, 2.5);
     assert.equal(s.outcome, 'win');
-    assert.equal(fmtRR(s.rr!), 'R:R 1:2.5');
+    assert.equal(fmtRR(s.rr!, 'en'), 'R:R 1:2.5');
+    assert.equal(fmtRR(s.rr!), 'R:R 1:2,5');
   });
   test('short perdedora: P&L negativo y -1R', () => {
     const s = tradeStats({ side: 'short', entry: { time: t(1), price: 200 }, exit: { time: t(3), price: 210 }, stopLoss: 210, takeProfit: 180 });
@@ -137,9 +138,11 @@ describe('cálculo de R:R, P&L y resumen', () => {
     assert.equal(s.winRate, null); assert.equal(s.totalPnlAbs, null); assert.equal(s.avgR, null); assert.equal(s.totalPnlPct, 0);
   });
   test('formato: signo, menos tipográfico y precisión por magnitud', () => {
-    assert.equal(fmtSigned(2.345, 2, '%'), '+2.35%');
-    assert.equal(fmtSigned(-1, 2, 'R'), '\u22121.00R');
-    assert.equal(fmtSigned(0), '0.00');
+    assert.equal(fmtSigned(2.345, 2, '%', 'en'), '+2.35%');
+    assert.equal(fmtSigned(2.345, 2, '%'), '+2,35%');
+    assert.equal(fmtSigned(-1, 2, 'R', 'en'), '\u22121.00R');
+    assert.equal(fmtSigned(0, 2, '', 'en'), '0.00');
+    assert.equal(fmtSigned(-0.001), '0,00');
     assert.equal(pricePrecision(42000), 2);
     assert.equal(pricePrecision(0.5), 4);
     assert.equal(pricePrecision(0.0001), 6);
@@ -167,7 +170,7 @@ describe('carga útil (overlay)', () => {
       { type: 'fib', from: { time: t(0), price: 100 }, to: { time: t(20), price: 120 } },
       { type: 'marker', time: t(5) + 7200, shape: 'arrowUp', text: 'Compra' },
       { type: 'trendline', from: { time: t(50), price: 150 }, to: { time: t(59) + 10 * DAY, price: 170 } },
-    ], [], { up, down });
+    ], [], { up, down, locale: 'en' });
     const fib = o.payload.items.find(i => i.k === 'fib');
     assert.ok(fib && fib.k === 'fib');
     assert.equal(fib.levels.length, DEFAULT_FIB_LEVELS.length);
@@ -180,7 +183,7 @@ describe('carga útil (overlay)', () => {
     const o = buildOverlay(bars, [], [
       { side: 'long', entry: { time: t(10), price: 110 }, exit: { time: t(20), price: 120 }, stopLoss: 106, takeProfit: 120, qty: 5 },
       { side: 'short', entry: { time: t(30), price: 130 }, stopLoss: 133, bars: 8 },
-    ], { up, down, tradeSummary: true });
+    ], { up, down, tradeSummary: true, locale: 'en' });
     const [a, b] = o.payload.trades;
     assert.equal(a.x1, 10); assert.equal(a.x2, 20); assert.equal(a.exitX, 20);
     assert.equal(a.rrText, 'R:R 1:2.5');
@@ -193,6 +196,37 @@ describe('carga útil (overlay)', () => {
     assert.deepEqual(o.markers.map(m => [m.i, m.shape, m.position]), [[10, 'arrowUp', 'belowBar'], [20, 'arrowDown', 'aboveBar'], [30, 'arrowDown', 'aboveBar']]);
     assert.equal(o.summary?.trades, 2);
     assert.ok(o.payload.summary?.rows.some(r => r.k === 'Win rate' && r.v === '100.0%'));
+    assert.equal(o.payload.summary?.title, 'Trade summary');
+  });
+  test('idioma por defecto es: etiquetas, resumen y fib con coma decimal', () => {
+    const trades = [
+      { side: 'long' as const, entry: { time: t(10), price: 110 }, exit: { time: t(20), price: 120 }, stopLoss: 106, takeProfit: 120, qty: 5 },
+      { side: 'short' as const, entry: { time: t(30), price: 130 }, stopLoss: 133, bars: 8 },
+    ];
+    const o = buildOverlay(bars, [{ type: 'fib', from: { time: t(0), price: 100 }, to: { time: t(20), price: 120 } }], trades, { up, down, tradeSummary: true });
+    const [a, b] = o.payload.trades;
+    assert.equal(a.rrText, 'R:R 1:2,5');
+    assert.equal(a.tpText, 'TP 120,00 (+9,09%)');
+    assert.equal(a.pnlText, 'Salida 120,00 · +9,09% · +50,00 · +2,50R');
+    assert.equal(a.entryText, 'Largo 110,00 ×5');
+    assert.equal(b.entryText, 'Corto 130,00');
+    const sm = o.payload.summary!;
+    assert.equal(sm.title, 'Resumen de operaciones');
+    assert.deepEqual(sm.rows.map(r => r.k), ['Operaciones', 'Ganadas / perdidas', 'Tasa de acierto', 'P&L total', 'P&L total (abs.)', 'R medio']);
+    assert.equal(sm.rows[0].v, '2 (1 abierta)');
+    assert.equal(sm.rows[2].v, '100,0%');
+    const fib = o.payload.items.find(i => i.k === 'fib');
+    assert.ok(fib && fib.k === 'fib');
+    assert.equal(fib.levels[3].text, '0,5 (110,00)');
+    // Los textos del usuario no se traducen.
+    const lbl = buildOverlay(bars, [], [{ side: 'long', entry: { time: t(10), price: 110 }, label: 'Long A' }], { up, down });
+    assert.equal(lbl.payload.trades[0].entryText, 'Long A 110,00');
+  });
+  test('locale en: textos en inglés', () => {
+    const o = buildOverlay(bars, [], [{ side: 'short', entry: { time: t(10), price: 110 }, exit: { time: t(20), price: 100 }, qty: 2.5 }], { up, down, tradeSummary: true, locale: 'en' });
+    assert.equal(o.payload.trades[0].entryText, 'Short 110.00 ×2.5');
+    assert.equal(o.payload.trades[0].pnlText.split(' ')[0], 'Exit');
+    assert.deepEqual(o.payload.summary!.rows.map(r => r.k).slice(0, 3), ['Trades', 'Won / lost', 'Win rate']);
   });
   test('errores claros: operaciones fuera de las velas y sin velas', () => {
     assert.throws(() => buildOverlay(bars, [], [{ side: 'long', entry: { time: t(0) - DAY, price: 100 } }], { up, down }), /trades\[0\]\.entry: time .* outside the candles/);
@@ -226,6 +260,25 @@ describe('seguridad: escape y código fijo', () => {
     const base = { symbol: 'X', timeframe: '1d', ohlcv: bars.slice(0, 5) };
     assert.ok(GenerateChartSchema.safeParse({ ...base, drawings: [{ type: 'hline', price: 1, color: '#fff' }], trades: [], options: { tradeSummary: true } }).success);
     assert.ok(!GenerateChartSchema.safeParse({ ...base, drawings: [{ type: 'hline', price: 1, color: 'red"};alert(1);//' }] }).success);
+  });
+  test('options.locale: es por defecto, en opcional y valor inválido con error claro', () => {
+    const base = { symbol: 'X', timeframe: '1d', ohlcv: bars.slice(0, 5) };
+    assert.ok(GenerateChartSchema.safeParse({ ...base, options: { locale: 'en' } }).success);
+    assert.ok(GenerateChartSchema.safeParse({ ...base, options: {} }).success);
+    const bad = GenerateChartSchema.safeParse({ ...base, options: { locale: 'fr' } });
+    assert.ok(!bad.success);
+    assert.match(JSON.stringify(bad.error!.issues), /options\.locale must be \\"es\\" or \\"en\\"/);
+  });
+  test('renderer: idioma del botón, lang y localization de Lightweight Charts', () => {
+    const es = renderHtml(bars, [], { symbol: 'X', timeframe: '1d' }, []);
+    assert.match(es, /<html lang="es">/);
+    assert.match(es, /title="Descargar como PNG"/);
+    assert.match(es, /var LOCALE_TAG = "es-ES"/);
+    assert.match(es, /localization: LOCALIZATION/);
+    const en = renderHtml(bars, [], { symbol: 'X', timeframe: '1d', locale: 'en' }, []);
+    assert.match(en, /<html lang="en">/);
+    assert.match(en, /title="Export as PNG"/);
+    assert.match(en, /var LOCALE_TAG = "en-US"/);
   });
   test('el código de dibujo no usa eval, Function ni innerHTML', () => {
     assert.doesNotMatch(DRAWINGS_JS, /\beval\s*\(|new\s+Function|\bFunction\s*\(|innerHTML|outerHTML|insertAdjacentHTML|document\.write/);
