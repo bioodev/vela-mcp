@@ -152,31 +152,23 @@ time,open,high,low,close,volume
 }
 \`\`\`
 
-- Must start with \`//@version=5\`, include \`indicator()\` and at least one \`plot()\`.
-- Compilation cached in memory by source hash — same code twice costs <1 ms.
-- Use \`analyze_pine_code\` first to validate and preview plots before generating.
+- Must start with \`//@version=5\`, include \`indicator()\` and at least one output (\`plot()\`, \`plotshape()\`…).
+- Real interpreter of a Pine v5 subset, evaluated bar by bar: arithmetic, comparisons, \`and/or/not\`, ternaries,
+  history \`x[n]\`, \`na\`/\`nz()\`, \`var\` + \`:=\`, tuples \`[a, b] = f()\`, \`if/else\` blocks (4-space indent).
+- Not supported: user functions (\`=>\`), loops, \`switch\`, arrays, \`request.*\`, strategies, drawings (line/label/box).
+- \`inputs\` overrides \`input.*()\` values by variable name or title, e.g. \`"inputs": { "length": 21 }\`.
+- Errors come back with the line number. Use \`analyze_pine_code\` first to validate.
 
-**Supported Pine Script functions:**
+**Functions (whitelist):**
 
-| Function | Notes |
-|----------|-------|
-| \`ta.sma(src, len)\` | Simple Moving Average |
-| \`ta.ema(src, len)\` | Exponential Moving Average |
-| \`ta.rsi(src, len)\` | Relative Strength Index |
-| \`ta.macd(src, fast, slow, signal)\` | Returns \`[macdLine, signalLine, histogram]\` |
-| \`ta.atr(len)\` | Average True Range |
-| \`ta.tr\` | True Range series (raw) |
-| \`ta.bb(src, len, mult)\` | Bollinger Bands → \`[upper, basis, lower]\` |
-| \`ta.stdev(src, len)\` | Standard deviation |
-| \`ta.linreg(src, len, offset)\` | Linear regression — supports variables and \`a - ta.sma(b, len)\` inline |
-| \`ta.highest(src, len)\` | Rolling maximum |
-| \`ta.lowest(src, len)\` | Rolling minimum |
-| \`ta.mom(src, len)\` | Momentum |
-| \`ta.roc(src, len)\` | Rate of Change |
-| \`ta.crossover(a, b)\` | a crosses b from below |
-| \`ta.crossunder(a, b)\` | a crosses b from above |
+| Group | Functions |
+|-------|-----------|
+| \`ta.*\` | sma, ema, rma, wma, vwma, rsi, macd → [macd, signal, hist], stdev, bb → [middle, upper, lower], kc → [middle, upper, lower], atr, tr, highest, lowest, change, mom, roc, linreg, cci, stoch, dmi → [+DI, −DI, ADX], supertrend → [line, direction], sar, vwap (→ [vwap, upper, lower] with stdev_mult), crossover, crossunder, cross, valuewhen, barssince, cum |
+| \`math.*\` | abs, max, min, avg, sum, sqrt, pow, log, log10, exp, round, floor, ceil, sign, pi, e |
+| other | na, nz, fixnan, int, float, str.tostring, timeframe.change, color.new, color.rgb, color.from_gradient, input.int/float/bool/string/source/color |
+| outputs | plot (style line/stepline/histogram/columns/circles/cross/area, color per bar, linewidth, offset), hline, fill (two plots or two hlines, color per bar), plotshape, bgcolor, barcolor |
 
-Array subtraction (\`x = a - b\` where both are computed arrays) is also supported.
+Full reference: docs/referencia-pine.md in the repository.
 
 ---
 
@@ -204,7 +196,15 @@ Use \`manage_indicators\` with \`action: "list"\` to see all available names.
 | \`sma\` | Simple Moving Average (20) overlay |
 | \`atr\` | ATR (14) with SMA |
 | \`roc\` | Rate of Change (14) in % |
-| \`squeeze\` | Squeeze Momentum (LazyBear) with linreg |
+| \`squeeze\` | Squeeze Momentum with linreg |
+| \`supertrend\` | Supertrend (10, 3) with trend fill and flip arrows |
+| \`ichimoku\` | Ichimoku Kinko Hyo (9, 26, 52) with displaced cloud |
+| \`macd_color\` | MACD with 4-colour histogram and marked crosses |
+| \`rsi_zonas\` | RSI with shaded 30–70 band and zone colours |
+| \`squeeze_momentum\` | Squeeze Momentum (Bollinger inside Keltner) with squeeze dots |
+| \`vwap_bandas\` | Daily VWAP with ±1σ/±2σ bands (intraday data) |
+| \`emas_cruces\` | EMAs 9/21/50/200 with golden/death crosses |
+| \`parabolic_sar\` | Parabolic SAR dots with flip marks |
 
 Custom indicators saved with \`manage_indicators upsert\` are equally available by name.
 
@@ -294,7 +294,7 @@ Compare independent numeric series — prices, quantities, metrics, sensor readi
 
 | Option | Values | Notes |
 |--------|--------|-------|
-| \`theme\` | \`"dark"\` (default), \`"light"\`, \`"nord"\`, \`"monokai"\`, \`"solarized"\`, \`"midnight"\`, or any custom name | Use \`manage_themes\` to list/create themes |
+| \`theme\` | \`"dark"\` (default), \`"light"\`, \`"nord"\`, \`"monokai"\`, \`"solarized"\`, \`"midnight"\`, \`"vela-dark"\`, or any custom name | Use \`manage_themes\` to list/create themes |
 | \`backgroundColor\` / \`textColor\` / \`gridColor\` / \`borderColor\` | hex string | Override individual theme colors |
 | \`upColor\` / \`downColor\` | hex string | Override candle/bar bullish/bearish colors |
 | \`showVolume\` | \`true\` (default), \`false\` | Show/hide volume histogram |
@@ -318,7 +318,7 @@ Create and reuse color themes across charts.
 { "action": "delete", "name": "my-theme" }
 \`\`\`
 
-Built-in themes (read-only): \`dark\`, \`light\`, \`nord\`, \`monokai\`, \`solarized\`, \`midnight\`.
+Built-in themes (read-only): \`dark\`, \`light\`, \`nord\`, \`monokai\`, \`solarized\`, \`midnight\`, \`vela-dark\`.
 Custom themes are persisted to disk and immediately usable in \`generate_chart\` via \`options.theme\`.
 
 ---

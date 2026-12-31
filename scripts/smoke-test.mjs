@@ -73,11 +73,40 @@ await check('mode B: pinetsCode', async () => expectChart(await call('generate_c
   pinetsCode: '//@version=5\nindicator("RSI", overlay=false)\nrsi = ta.rsi(close, 14)\nplot(rsi, "RSI", color=color.purple)',
 }), 'mode-b-pine.html'));
 
-for (const name of ['rsi', 'macd', 'bollinger', 'ema_cross', 'sma', 'atr', 'roc', 'squeeze']) {
+for (const name of ['rsi', 'macd', 'bollinger', 'ema_cross', 'sma', 'atr', 'roc', 'squeeze', 'rsi_macd_combo',
+  'supertrend', 'ichimoku', 'macd_color', 'rsi_zonas', 'squeeze_momentum', 'vwap_bandas', 'emas_cruces', 'parabolic_sar']) {
   await check(`mode C: ${name}`, async () => expectChart(await call('generate_chart', {
     symbol: 'BTC/USDT', timeframe: '4h', ohlcv, indicatorName: name,
   }), `mode-c-${name}.html`));
 }
+
+await check('mode B: var, if/else, fill y plotshape', async () => expectChart(await call('generate_chart', {
+  symbol: 'BTC/USDT', timeframe: '4h', ohlcv,
+  pinetsCode: [
+    '//@version=5',
+    'indicator("Racha", overlay=true)',
+    'var int streak = 0',
+    'if close > open',
+    '    streak := streak + 1',
+    'else',
+    '    streak := 0',
+    'a = plot(ta.ema(close, 9), "EMA 9", color=streak >= 3 ? color.lime : color.gray)',
+    'b = plot(ta.ema(close, 21), "EMA 21", color=color.orange)',
+    'fill(a, b, color=color.new(color.blue, 85))',
+    'plotshape(streak == 3, "Racha", shape.triangleup, location.belowbar, color.lime)',
+  ].join('\n'),
+}), 'mode-b-bloques.html'));
+
+await check('mode C + inputs (sobrescritura)', async () => {
+  const r = await call('generate_chart', { symbol: 'BTC/USDT', timeframe: '4h', ohlcv, indicatorName: 'supertrend', inputs: { atrPeriod: 7, Factor: 2 } });
+  return expectChart(r, 'mode-c-supertrend-inputs.html');
+});
+
+await check('Pine inválido → error con línea', async () => {
+  const r = await call('generate_chart', { symbol: 'x', timeframe: 'y', ohlcv, pinetsCode: '//@version=5\nindicator("x")\nplot(foo)' });
+  if (!r.isError || !/Línea 3/.test(JSON.stringify(r.data))) throw new Error(JSON.stringify(r.data));
+  return 'isError ok';
+});
 
 await check('ohlcvText (CSV ; + ISO)', async () => expectChart(await call('generate_chart', {
   symbol: 'CSV', timeframe: '4h', ohlcvText: csv, indicatorName: 'rsi', options: { theme: 'nord' },

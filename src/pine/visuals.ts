@@ -114,7 +114,9 @@ export function toVisuals(res: PineResult, data: CandlestickData[]): PineVisualO
       if (s.location === 'belowbar' || s.location === 'bottom') m.position = 'belowBar';
       if (s.location === 'absolute') {
         if (!Number.isFinite(s.values[i])) continue;
-        m.position = 'atPriceMiddle'; m.price = s.values[i];
+        // Flecha hacia arriba bajo el precio, hacia abajo encima; el resto centrado.
+        m.position = shape === 'arrowUp' ? 'atPriceBottom' : shape === 'arrowDown' ? 'atPriceTop' : 'atPriceMiddle';
+        m.price = s.values[i];
       }
       if (s.text) m.text = s.text;
       items.push(m);

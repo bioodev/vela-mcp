@@ -40,7 +40,7 @@ export function registerManageThemes(server: McpServer): void {
       title: 'Manage Chart Themes',
       description:
         'Create, update, list, get, or delete color themes for charts. ' +
-        'Built-in themes (dark, light, nord, monokai, solarized, midnight) are read-only. ' +
+        'Built-in themes (dark, light, nord, monokai, solarized, midnight, vela-dark) are read-only. ' +
         'Custom themes are persisted to disk and available immediately in generate_chart via the options.theme field.',
       inputSchema: ManageThemesSchema,
     },

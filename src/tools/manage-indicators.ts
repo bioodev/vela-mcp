@@ -13,7 +13,7 @@ const ManageIndicatorsSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('upsert').describe(
       'Create or update a custom indicator. ' +
-      'Built-in names (rsi, macd, bollinger, ema_cross, sma, atr, roc, squeeze) are protected. ' +
+      'Built-in names (rsi, macd, bollinger, ema_cross, sma, atr, roc, squeeze, supertrend, ichimoku, macd_color, rsi_zonas, squeeze_momentum, vwap_bandas, emas_cruces, parabolic_sar) are protected. ' +
       'Code must be valid Pine Script v5 starting with //@version=5.',
     ),
     name: z.string().max(64).describe('Unique name for this indicator (snake_case recommended)'),
@@ -33,7 +33,7 @@ export function registerManageIndicators(server: McpServer): void {
       title: 'Manage Indicators',
       description:
         'Create, update, list, get, or delete named Pine Script v5 indicators. ' +
-        'Built-in indicators (rsi, macd, bollinger, ema_cross, sma, atr, roc, squeeze) are read-only. ' +
+        'Built-in indicators (rsi, macd, bollinger, ema_cross, sma, atr, roc, squeeze, supertrend, ichimoku, macd_color, rsi_zonas, squeeze_momentum, vwap_bandas, emas_cruces, parabolic_sar) are read-only. ' +
         'Custom indicators are persisted to disk. ' +
         'Once saved, use the indicator name in generate_chart via the indicatorName field instead of repeating the full pinetsCode.',
       inputSchema: ManageIndicatorsSchema,

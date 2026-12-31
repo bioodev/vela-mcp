@@ -45,7 +45,7 @@ const OptionsSchema = z.object({
   ),
   theme: z.string().max(64).optional().describe(
     'Color theme name. ' +
-    'Built-in: dark (default), light, nord, monokai, solarized, midnight. ' +
+    'Built-in: dark (default), light, nord, monokai, solarized, midnight, vela-dark. ' +
     'Custom themes created with manage_themes can also be used here by name. ' +
     'Unknown names fall back to dark.',
   ),
@@ -181,12 +181,12 @@ export function registerGenerateChart(server: McpServer): void {
         'The HTML fills the browser window (100dvw/100dvh) and includes a built-in PNG export button. ' +
         'Input modes — pick one: ' +
         '(A) ohlcv/ohlcvText + series: candlestick chart with pre-calculated indicator overlays/panels. ' +
-        '(B) ohlcv/ohlcvText + pinetsCode: execute any Pine Script v5 indicator inline. ' +
-        '(C) ohlcv/ohlcvText + indicatorName: run a saved indicator by name — use manage_indicators to list available names (built-ins: rsi, macd, bollinger, ema_cross, sma, atr, roc, squeeze). ' +
+        '(B) ohlcv/ohlcvText + pinetsCode: run a Pine Script v5 indicator inline (interpreted subset: expressions, history, var/:=, if/else, ta.*, plot/fill/plotshape/hline/bgcolor; optional inputs overrides). ' +
+        '(C) ohlcv/ohlcvText + indicatorName: run a saved indicator by name — use manage_indicators to list available names (built-ins: rsi, macd, bollinger, ema_cross, sma, atr, roc, squeeze, supertrend, ichimoku, macd_color, rsi_zonas, squeeze_momentum, vwap_bandas, emas_cruces, parabolic_sar). ' +
         '(D) multiSeries: compare independent {time,value} series without OHLCV. ' +
         '(E) chartType:"yield-curve" + pointData: bond/rate curve, time = months duration. ' +
         '(F) chartType:"options" + pointData: options chain, time = strike price. ' +
-        'Themes: dark (default), light, nord, monokai, solarized, midnight, or any custom name from manage_themes. ' +
+        'Themes: dark (default), light, nord, monokai, solarized, midnight, vela-dark, or any custom name from manage_themes. ' +
         'Layout auto: all panel series from one indicator share a single panel. Use layout:"triple" to split across two panels.',
       inputSchema: GenerateChartSchema,
     },

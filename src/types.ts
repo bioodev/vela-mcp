@@ -39,7 +39,7 @@ export interface SeriesInput {
 export type Pane = 'overlay' | 'panel';
 export interface ChartMarker {
   i: number;
-  position: 'aboveBar' | 'belowBar' | 'inBar' | 'atPriceMiddle';
+  position: 'aboveBar' | 'belowBar' | 'inBar' | 'atPriceTop' | 'atPriceBottom' | 'atPriceMiddle';
   shape: 'circle' | 'square' | 'arrowUp' | 'arrowDown';
   color: string;
   text?: string;

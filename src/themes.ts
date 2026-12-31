@@ -36,6 +36,10 @@ const BUILT_IN: Record<string, Theme> = {
     background: '#002b36', text: '#839496', grid: '#073642', border: '#586e75',
     up: '#859900', down: '#dc322f',
   },
+  'vela-dark': {
+    background: '#0b0e14', text: '#c9cfda', grid: '#141923', border: '#232a37',
+    up: '#26a69a', down: '#ef5350',
+  },
   midnight: {
     background: '#0d1117', text: '#e6edf3', grid: '#161b22', border: '#21262d',
     up: '#3fb950', down: '#f85149',

@@ -477,8 +477,9 @@ describe('errores y límites', () => {
 describe('indicadores incluidos', () => {
   for (const [name, ind] of Object.entries(listIndicators())) {
     test(`${name} se ejecuta y tiene salidas`, () => {
-      const r = runPine(ind.code, BARS);
-      const v = toVisuals(r, BARS);
+      const data = name.startsWith('vwap') ? makeBars(300, 3, 300) : BARS; // VWAP diario: velas de 5 min
+      const r = runPine(ind.code, data);
+      const v = toVisuals(r, data);
       assert.ok(v.series.length > 0, 'al menos una serie');
       for (const s of v.series) assert.ok(s.data.some(x => Number.isFinite(x)), `${s.name} tiene valores`);
       const meta = analyzePine(ind.code);
