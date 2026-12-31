@@ -1,0 +1,9 @@
+node_modules
+dist
+.git
+.env*
+data/user
+charts
+out
+docs
+examples
