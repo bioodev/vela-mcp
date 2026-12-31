@@ -1,0 +1,84 @@
+trama 1
+id: vela-mcp-arquitectura
+tipo: arquitectura
+titulo: vela-mcp
+subtitulo: De una petición MCP a un gráfico HTML, con captura y almacenamiento opcionales
+fuente: README de vela-mcp
+icono: chart-box-outline
+autor: bioodev
+fecha: dic 2026
+
+insignia: TypeScript | application-brackets-outline
+insignia: MCP por HTTP | modelcontextprotocol
+insignia: licencia MIT | license
+
+zona clientes : QUIÉN LO USA
+  icono: account-group
+  color: 1
+zona servidor : VELA-MCP · 127.0.0.1:3100
+  icono: package-variant-closed
+  color: 2
+  borde: punteado
+zona almacen : DESTINO
+  icono: database
+  color: 3
+
+nodo agente [clientes] 🤖 Agente de IA
+  detalle: Claude Code, Claude Desktop
+  icono: robot-outline
+nodo persona [clientes] 🧑 Cliente MCP
+  detalle: cualquier cliente HTTP
+  icono: account
+
+nodo http [servidor] 🔒 Transporte HTTP
+  detalle: Host, Origin y token Bearer
+  icono: lock-open-outline
+  columna: 1
+nodo tools [servidor] 🛠️ Herramientas
+  detalle: 4 tools MCP
+  icono: tools
+  columna: 2
+nodo pine [servidor] 📜 Pine y temas
+  detalle: indicadores, temas, intérprete propio
+  icono: text-box-outline
+  columna: 3
+nodo render [servidor] 🖼️ Render HTML
+  detalle: Lightweight Charts v5, escapado
+  icono: chart-box-outline
+  columna: 3
+nodo captura [servidor] 📷 Captura
+  detalle: Chrome headless, opcional
+  icono: monitor
+  columna: 3
+
+nodo s3 [almacen] ☁️ S3, Garage o R2
+  detalle: imagen PNG o JPG
+  icono: database
+nodo local [almacen] 📁 Disco local
+  detalle: imágenes, temas, indicadores
+  icono: sqlite
+
+agente -> http : 1
+  ruta: 1
+persona -> http : 1
+  ruta: 1
+http -> tools
+  ruta: 1
+tools -> pine
+  ruta: 2
+tools -> render
+  ruta: 1
+tools -> captura
+  ruta: 3
+captura -> s3
+  ruta: 3
+captura -> local
+  ruta: 3
+
+leyenda: 1 | petición y gráfico HTML
+leyenda: 2 | indicadores y temas guardados
+leyenda: 3 | captura opcional
+cifra: 4 | tools MCP | tools
+cifra: 6 | temas incluidos | chart-box-outline
+limite: Captura necesita Chrome | monitor
+limite: Sin sesiones ni usuarios | lock-open-outline

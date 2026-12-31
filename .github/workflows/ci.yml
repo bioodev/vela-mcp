@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm build
+      - name: Smoke test (solo HTML, sin Chrome ni S3)
+        env:
+          PORT: '3100'
+          MCP_URL: http://127.0.0.1:3100/mcp
+          ENABLE_SCREENSHOTS: 'false'
+          STORAGE_BACKEND: local
+          THEMES_PATH: ${{ runner.temp }}/themes.json
+          INDICATORS_PATH: ${{ runner.temp }}/indicators.json
+        run: |
+          node dist/server.js > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:3100/health && break; sleep 1; done
+          node scripts/smoke-test.mjs
+      - name: Log del servidor
+        if: failure()
+        run: cat "$RUNNER_TEMP/server.log" || true
