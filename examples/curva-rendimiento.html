@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>US Treasury — spot</title>
+<script src="https://unpkg.com/lightweight-charts@5.2.0/dist/lightweight-charts.standalone.production.js" integrity="sha384-q1KYLSKHgBnW5tWYGGR8+6YV4/iPy31dILoF2I1OD7XiVUvHEp/TaxIQVmB0j3R2" crossorigin="anonymous"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #ffffff; color: #131722; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; overflow: hidden; }
+  #wrapper { display: flex; flex-direction: column; width: 100vw; width: 100dvw; height: 100vh; height: 100dvh; }
+  .chart-panel { width: 100%; min-height: 0; }
+  #header { height: 36px; padding: 0 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #e0e3eb; flex-shrink: 0; }
+  #header .symbol { font-size: 15px; font-weight: 600; }
+  #header .tf { font-size: 13px; opacity: 0.6; }
+  #header .type-badge { font-size: 11px; background: rgba(33,150,243,0.15); color: #2196f3; border-radius: 4px; padding: 2px 6px; }
+  #header .spacer { flex: 1; }
+  #btn-export { display: flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid #e0e3eb; border-radius: 4px; background: transparent; color: #131722; font-size: 12px; cursor: pointer; opacity: 0.7; transition: opacity 0.15s; }
+  #btn-export:hover { opacity: 1; }
+  #btn-export svg { width: 13px; height: 13px; }
+</style>
+</head>
+<body>
+<div id="wrapper">
+  <div id="header">
+    <span class="symbol">US Treasury</span>
+    <span class="tf">spot</span>
+    <span class="type-badge">Yield Curve</span>
+    <span class="spacer"></span>
+    <button id="btn-export" title="Export as PNG">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M8 2v8M5 7l3 3 3-3M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/>
+      </svg>
+      PNG
+    </button>
+  </div>
+  <div id="main-chart" class="chart-panel" style="flex:1"></div>
+  
+</div>
+<script>
+(function() {
+  // Helper: create a series with type-correct options and optional priceFormat
+  function addTypedSeries(chart, type, color, title, data, priceFormat) {
+    var values = data.filter(function(d) { return d.value != null; });
+    var baseValue = values.length > 0 ? values[Math.floor(values.length / 2)].value : 0;
+    var pf = priceFormat || null;
+    var ser;
+    switch (type) {
+      case 'area':
+        ser = chart.addSeries(LightweightCharts.AreaSeries, {
+          lineColor: color,
+          topColor: color + '66',
+          bottomColor: color + '00',
+          lineWidth: 2,
+          title: title,
+        });
+        break;
+      case 'histogram':
+        ser = chart.addSeries(LightweightCharts.HistogramSeries, {
+          color: color,
+          title: title,
+        });
+        break;
+      case 'baseline':
+        ser = chart.addSeries(LightweightCharts.BaselineSeries, {
+          baseValue: { type: 'price', price: baseValue },
+          topLineColor: color,
+          topFillColor1: color + '47',
+          topFillColor2: color + '0d',
+          bottomLineColor: '#ef5350',
+          bottomFillColor1: 'rgba(239,83,80,0.05)',
+          bottomFillColor2: 'rgba(239,83,80,0.28)',
+          title: title,
+        });
+        break;
+      default:
+        ser = chart.addSeries(LightweightCharts.LineSeries, {
+          color: color,
+          lineWidth: 2,
+          title: title,
+        });
+    }
+    if (pf) ser.applyOptions({ priceFormat: pf });
+    return ser;
+  }
+
+  window.__charts = [];
+  
+  var points = [{"time":1,"value":5},{"time":3,"value":4.9},{"time":6,"value":4.8},{"time":12,"value":4.7},{"time":24,"value":4.6},{"time":60,"value":4.5},{"time":120,"value":4.4},{"time":360,"value":4.3}];
+  var extraSeries = [];
+
+  var yieldChart = LightweightCharts.createYieldCurveChart(document.getElementById('main-chart'), {
+    autoSize: true,
+    layout: { background: { type: 'solid', color: "#ffffff" }, textColor: "#131722" },
+    grid: { vertLines: { color: "#f0f3fa" }, horzLines: { color: "#f0f3fa" } },
+    leftPriceScale: { visible: false },
+    // El gráfico de curva de rendimiento oculta la escala derecha por defecto (y muestra la izquierda).
+    rightPriceScale: { visible: true, borderColor: "#e0e3eb", mode: 0, minimumWidth: 80 },
+    timeScale: { borderColor: "#e0e3eb", rightOffset: 3 },
+    yieldCurve: { baseResolution: 1, minimumTimeRange: 10, startTimeRange: 3 },
+    handleScroll: true,
+    handleScale: true,
+  });
+
+  window.__charts.push(yieldChart);
+  var mainLine = yieldChart.addSeries(LightweightCharts.LineSeries, { color: '#2196f3', lineWidth: 2 });
+  mainLine.setData(points);
+
+  extraSeries.forEach(function(s) {
+    var ser = yieldChart.addSeries(LightweightCharts.LineSeries, { color: s.color, lineWidth: 1, title: s.name });
+    ser.setData(s.data);
+  });
+
+  yieldChart.timeScale().fitContent();
+  var yvr = yieldChart.timeScale().getVisibleLogicalRange();
+  if (yvr) yieldChart.timeScale().setVisibleLogicalRange({ from: yvr.from + 0.5, to: yvr.to - 0.5 });
+  
+
+  // autoSize puede medir el contenedor después de crear el gráfico: reajustar al ancho final
+  requestAnimationFrame(function() {
+    window.__charts.forEach(function(c) { c.timeScale().fitContent(); });
+  });
+
+  // Export button
+  document.getElementById('btn-export').addEventListener('click', function() {
+    var canvases = window.__charts.map(function(c) { return c.takeScreenshot(); });
+    if (!canvases.length) return;
+
+    var headerH = 36;
+    var totalH = canvases.reduce(function(s, c) { return s + c.height; }, 0) + headerH;
+    var out = document.createElement('canvas');
+    out.width = canvases[0].width;
+    out.height = totalH;
+    var ctx = out.getContext('2d');
+
+    // Draw header background + text
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, out.width, headerH);
+    ctx.fillStyle = "#131722";
+    ctx.font = 'bold 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillText("US Treasury", 16, 23);
+    ctx.font = '13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.globalAlpha = 0.6;
+    ctx.fillText("spot", 16 + ctx.measureText("US Treasury  ").width + 4, 23);
+    ctx.globalAlpha = 1;
+
+    // Draw chart canvases below header
+    var y = headerH;
+    canvases.forEach(function(c) { ctx.drawImage(c, 0, y); y += c.height; });
+
+    var link = document.createElement('a');
+    var slug = "US Treasury".replace(/[^a-zA-Z0-9]/g, '-').toLowerCase();
+    link.download = slug + '-' + "spot".replace(/[^a-zA-Z0-9]/g, '-').toLowerCase() + '.png';
+    link.href = out.toDataURL('image/png');
+    link.click();
+  });
+})();
+</script>
+</body>
+</html>

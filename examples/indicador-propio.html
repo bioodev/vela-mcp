@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEMO — 1d</title>
+<script src="https://unpkg.com/lightweight-charts@5.2.0/dist/lightweight-charts.standalone.production.js" integrity="sha384-q1KYLSKHgBnW5tWYGGR8+6YV4/iPy31dILoF2I1OD7XiVUvHEp/TaxIQVmB0j3R2" crossorigin="anonymous"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #131722; color: #d1d4dc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; overflow: hidden; }
+  #wrapper { display: flex; flex-direction: column; width: 100vw; width: 100dvw; height: 100vh; height: 100dvh; }
+  .chart-panel { width: 100%; min-height: 0; }
+  #header { height: 36px; padding: 0 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #2a2e39; flex-shrink: 0; }
+  #header .symbol { font-size: 15px; font-weight: 600; }
+  #header .tf { font-size: 13px; opacity: 0.6; }
+  #header .type-badge { font-size: 11px; background: rgba(33,150,243,0.15); color: #2196f3; border-radius: 4px; padding: 2px 6px; }
+  #header .spacer { flex: 1; }
+  #btn-export { display: flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid #2a2e39; border-radius: 4px; background: transparent; color: #d1d4dc; font-size: 12px; cursor: pointer; opacity: 0.7; transition: opacity 0.15s; }
+  #btn-export:hover { opacity: 1; }
+  #btn-export svg { width: 13px; height: 13px; }
+</style>
+</head>
+<body>
+<div id="wrapper">
+  <div id="header">
+    <span class="symbol">DEMO</span>
+    <span class="tf">1d</span>
+    
+    <span class="spacer"></span>
+    <button id="btn-export" title="Export as PNG">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M8 2v8M5 7l3 3 3-3M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/>
+      </svg>
+      PNG
+    </button>
+  </div>
+  <div id="main-chart" class="chart-panel" style="flex:65"></div>
+  <div id="panel1-chart" class="chart-panel" style="flex:35"></div>
+</div>
+<script>
+(function() {
+  // Helper: create a series with type-correct options and optional priceFormat
+  function addTypedSeries(chart, type, color, title, data, priceFormat) {
+    var values = data.filter(function(d) { return d.value != null; });
+    var baseValue = values.length > 0 ? values[Math.floor(values.length / 2)].value : 0;
+    var pf = priceFormat || null;
+    var ser;
+    switch (type) {
+      case 'area':
+        ser = chart.addSeries(LightweightCharts.AreaSeries, {
+          lineColor: color,
+          topColor: color + '66',
+          bottomColor: color + '00',
+          lineWidth: 2,
+          title: title,
+        });
+        break;
+      case 'histogram':
+        ser = chart.addSeries(LightweightCharts.HistogramSeries, {
+          color: color,
+          title: title,
+        });
+        break;
+      case 'baseline':
+        ser = chart.addSeries(LightweightCharts.BaselineSeries, {
+          baseValue: { type: 'price', price: baseValue },
+          topLineColor: color,
+          topFillColor1: color + '47',
+          topFillColor2: color + '0d',
+          bottomLineColor: '#ef5350',
+          bottomFillColor1: 'rgba(239,83,80,0.05)',
+          bottomFillColor2: 'rgba(239,83,80,0.28)',
+          title: title,
+        });
+        break;
+      default:
+        ser = chart.addSeries(LightweightCharts.LineSeries, {
+          color: color,
+          lineWidth: 2,
+          title: title,
+        });
+    }
+    if (pf) ser.applyOptions({ priceFormat: pf });
+    return ser;
+  }
+
+  window.__charts = [];
+  
+  var ohlcv = [{"time":1700000000,"open":100,"high":101.1,"low":97.15,"close":98.25,"volume":1000},{"time":1700086400,"open":98.25,"high":100.29,"low":97.15,"close":99.19,"volume":2040},{"time":1700172800,"open":99.19,"high":100.29,"low":97.88,"close":98.98,"volume":1720},{"time":1700259200,"open":98.98,"high":102.55,"low":97.88,"close":101.45,"volume":1400},{"time":1700345600,"open":101.45,"high":103.84,"low":100.35,"close":102.74,"volume":1080},{"time":1700432000,"open":102.74,"high":103.95,"low":101.64,"close":102.85,"volume":2120},{"time":1700518400,"open":102.85,"high":106.72,"low":101.75,"close":105.62,"volume":1800},{"time":1700604800,"open":105.62,"high":108.26,"low":104.52,"close":107.16,"volume":1480},{"time":1700691200,"open":107.16,"high":108.57,"low":106.06,"close":107.47,"volume":1160},{"time":1700777600,"open":107.47,"high":111.47,"low":106.37,"close":110.37,"volume":2200},{"time":1700864000,"open":110.37,"high":113.09,"low":109.27,"close":111.99,"volume":1880},{"time":1700950400,"open":111.99,"high":113.41,"low":110.89,"close":112.31,"volume":1560},{"time":1701036800,"open":112.31,"high":116.25,"low":111.21,"close":115.15,"volume":1240},{"time":1701123200,"open":115.15,"high":117.73,"low":114.05,"close":116.63,"volume":2280},{"time":1701209600,"open":116.63,"high":121.68,"low":115.53,"close":120.58,"volume":1960},{"time":1701296000,"open":120.58,"high":124.22,"low":119.48,"close":123.12,"volume":1640},{"time":1701382400,"open":123.12,"high":125.32,"low":122.02,"close":124.22,"volume":1320},{"time":1701468800,"open":124.22,"high":128.81,"low":123.12,"close":127.71,"volume":1000},{"time":1701555200,"open":127.71,"high":130.81,"low":126.61,"close":129.71,"volume":2040},{"time":1701641600,"open":129.71,"high":131.3,"low":128.61,"close":130.2,"volume":1720},{"time":1701728000,"open":130.2,"high":134.1,"low":129.1,"close":133,"volume":1400},{"time":1701814400,"open":133,"high":135.34,"low":131.9,"close":134.24,"volume":1080},{"time":1701900800,"open":134.24,"high":135.34,"low":132.8,"close":133.9,"volume":2120},{"time":1701987200,"open":133.9,"high":136.92,"low":132.8,"close":135.82,"volume":1800},{"time":1702073600,"open":135.82,"high":137.22,"low":134.72,"close":136.12,"volume":1480},{"time":1702160000,"open":136.12,"high":139.76,"low":135.02,"close":138.66,"volume":1160},{"time":1702246400,"open":138.66,"high":140.66,"low":137.56,"close":139.56,"volume":2200},{"time":1702332800,"open":139.56,"high":140.66,"low":137.72,"close":138.82,"volume":1880},{"time":1702419200,"open":138.82,"high":141.38,"low":137.72,"close":140.28,"volume":1560},{"time":1702505600,"open":140.28,"high":141.38,"low":139.01,"close":140.11,"volume":1240},{"time":1702592000,"open":140.11,"high":141.21,"low":137.19,"close":138.29,"volume":2280},{"time":1702678400,"open":138.29,"high":139.78,"low":137.19,"close":138.68,"volume":1960},{"time":1702764800,"open":138.68,"high":139.78,"low":136.35,"close":137.45,"volume":1640},{"time":1702851200,"open":137.45,"high":138.55,"low":133.49,"close":134.59,"volume":1320},{"time":1702937600,"open":134.59,"high":135.69,"low":132.89,"close":133.99,"volume":1000},{"time":1703024000,"open":133.99,"high":135.09,"low":130.69,"close":131.79,"volume":2040},{"time":1703110400,"open":131.79,"high":132.98,"low":130.69,"close":131.88,"volume":1720},{"time":1703196800,"open":131.88,"high":132.98,"low":129.31,"close":130.41,"volume":1400},{"time":1703283200,"open":130.41,"high":131.51,"low":126.32,"close":127.42,"volume":1080},{"time":1703369600,"open":127.42,"high":128.52,"low":125.68,"close":126.78,"volume":2120},{"time":1703456000,"open":126.78,"high":127.88,"low":123.56,"close":124.66,"volume":1800},{"time":1703542400,"open":124.66,"high":125.76,"low":119.98,"close":121.08,"volume":1480},{"time":1703628800,"open":121.08,"high":122.18,"low":118.83,"close":119.93,"volume":1160},{"time":1703715200,"open":119.93,"high":121.03,"low":116.29,"close":117.39,"volume":2200},{"time":1703801600,"open":117.39,"high":118.49,"low":112.37,"close":113.47,"volume":1880},{"time":1703888000,"open":113.47,"high":114.57,"low":110.96,"close":112.06,"volume":1560},{"time":1703974400,"open":112.06,"high":113.16,"low":108.24,"close":109.34,"volume":1240},{"time":1704060800,"open":109.34,"high":110.44,"low":108.07,"close":109.17,"volume":2280},{"time":1704147200,"open":109.17,"high":110.27,"low":106.63,"close":107.73,"volume":1960},{"time":1704233600,"open":107.73,"high":108.83,"low":103.94,"close":105.04,"volume":1640},{"time":1704320000,"open":105.04,"high":106.14,"low":103.88,"close":104.98,"volume":1320},{"time":1704406400,"open":104.98,"high":106.08,"low":102.61,"close":103.71,"volume":1000},{"time":1704492800,"open":103.71,"high":104.81,"low":100.14,"close":101.24,"volume":2040},{"time":1704579200,"open":101.24,"high":102.55,"low":100.14,"close":101.45,"volume":1720},{"time":1704665600,"open":101.45,"high":102.55,"low":99.38,"close":100.48,"volume":1400},{"time":1704752000,"open":100.48,"high":101.58,"low":97.25,"close":98.35,"volume":1080},{"time":1704838400,"open":98.35,"high":100.02,"low":97.25,"close":98.92,"volume":2120},{"time":1704924800,"open":98.92,"high":100.02,"low":97.23,"close":98.33,"volume":1800},{"time":1705011200,"open":98.33,"high":101.53,"low":97.23,"close":100.43,"volume":1480},{"time":1705097600,"open":100.43,"high":102.48,"low":99.33,"close":101.38,"volume":1160},{"time":1705184000,"open":101.38,"high":102.48,"low":100.05,"close":101.15,"volume":2200},{"time":1705270400,"open":101.15,"high":104.69,"low":100.05,"close":103.59,"volume":1880},{"time":1705356800,"open":103.59,"high":105.95,"low":102.49,"close":104.85,"volume":1560},{"time":1705443200,"open":104.85,"high":105.99,"low":103.75,"close":104.89,"volume":1240},{"time":1705529600,"open":104.89,"high":108.66,"low":103.79,"close":107.56,"volume":2280},{"time":1705616000,"open":107.56,"high":110.09,"low":106.46,"close":108.99,"volume":1960},{"time":1705702400,"open":108.99,"high":110.24,"low":107.89,"close":109.14,"volume":1640},{"time":1705788800,"open":109.14,"high":112.96,"low":108.04,"close":111.86,"volume":1320},{"time":1705875200,"open":111.86,"high":114.37,"low":110.76,"close":113.27,"volume":1000},{"time":1705961600,"open":113.27,"high":118.28,"low":112.17,"close":117.18,"volume":2040},{"time":1706048000,"open":117.18,"high":120.82,"low":116.08,"close":119.72,"volume":1720},{"time":1706134400,"open":119.72,"high":121.97,"low":118.62,"close":120.87,"volume":1400},{"time":1706220800,"open":120.87,"high":125.55,"low":119.77,"close":124.45,"volume":1080},{"time":1706307200,"open":124.45,"high":127.67,"low":123.35,"close":126.57,"volume":2120},{"time":1706393600,"open":126.57,"high":128.33,"low":125.47,"close":127.23,"volume":1800},{"time":1706480000,"open":127.23,"high":131.33,"low":126.13,"close":130.23,"volume":1480},{"time":1706566400,"open":130.23,"high":132.81,"low":129.13,"close":131.71,"volume":1160},{"time":1706652800,"open":131.71,"high":132.81,"low":130.54,"close":131.64,"volume":2200},{"time":1706739200,"open":131.64,"high":134.95,"low":130.54,"close":133.85,"volume":1880},{"time":1706825600,"open":133.85,"high":135.57,"low":132.75,"close":134.47,"volume":1560},{"time":1706912000,"open":134.47,"high":138.45,"low":133.37,"close":137.35,"volume":1240},{"time":1706998400,"open":137.35,"high":139.7,"low":136.25,"close":138.6,"volume":2280},{"time":1707084800,"open":138.6,"high":139.7,"low":137.13,"close":138.23,"volume":1960},{"time":1707171200,"open":138.23,"high":141.18,"low":137.13,"close":140.08,"volume":1640},{"time":1707257600,"open":140.08,"high":141.38,"low":138.98,"close":140.28,"volume":1320},{"time":1707344000,"open":140.28,"high":141.38,"low":137.73,"close":138.83,"volume":1000},{"time":1707430400,"open":138.83,"high":140.7,"low":137.73,"close":139.6,"volume":2040},{"time":1707516800,"open":139.6,"high":140.7,"low":137.62,"close":138.72,"volume":1720},{"time":1707603200,"open":138.72,"high":139.82,"low":135.11,"close":136.21,"volume":1400},{"time":1707689600,"open":136.21,"high":137.31,"low":134.82,"close":135.92,"volume":1080},{"time":1707776000,"open":135.92,"high":137.02,"low":132.93,"close":134.03,"volume":2120},{"time":1707862400,"open":134.03,"high":135.48,"low":132.93,"close":134.38,"volume":1800},{"time":1707948800,"open":134.38,"high":135.48,"low":132.06,"close":133.16,"volume":1480},{"time":1708035200,"open":133.16,"high":134.26,"low":129.27,"close":130.37,"volume":1160},{"time":1708121600,"open":130.37,"high":131.47,"low":128.8,"close":129.9,"volume":2200},{"time":1708208000,"open":129.9,"high":131,"low":126.81,"close":127.91,"volume":1880},{"time":1708294400,"open":127.91,"high":129.01,"low":123.33,"close":124.43,"volume":1560},{"time":1708380800,"open":124.43,"high":125.53,"low":122.23,"close":123.33,"volume":1240},{"time":1708467200,"open":123.33,"high":124.43,"low":119.69,"close":120.79,"volume":2280},{"time":1708553600,"open":120.79,"high":121.89,"low":115.74,"close":116.84,"volume":1960},{"time":1708640000,"open":116.84,"high":117.94,"low":114.26,"close":115.36,"volume":1640},{"time":1708726400,"open":115.36,"high":116.46,"low":111.41,"close":112.51,"volume":1320},{"time":1708812800,"open":112.51,"high":113.61,"low":111.09,"close":112.19,"volume":1000},{"time":1708899200,"open":112.19,"high":113.29,"low":109.46,"close":110.56,"volume":2040},{"time":1708985600,"open":110.56,"high":111.66,"low":106.54,"close":107.64,"volume":1720},{"time":1709072000,"open":107.64,"high":108.74,"low":106.22,"close":107.32,"volume":1400},{"time":1709158400,"open":107.32,"high":108.42,"low":104.66,"close":105.76,"volume":1080},{"time":1709244800,"open":105.76,"high":106.86,"low":101.88,"close":102.98,"volume":2120},{"time":1709331200,"open":102.98,"high":104.08,"low":101.75,"close":102.85,"volume":1800},{"time":1709417600,"open":102.85,"high":103.95,"low":100.43,"close":101.53,"volume":1480},{"time":1709504000,"open":101.53,"high":102.63,"low":97.94,"close":99.04,"volume":1160},{"time":1709590400,"open":99.04,"high":100.33,"low":97.94,"close":99.23,"volume":2200},{"time":1709676800,"open":99.23,"high":100.33,"low":97.16,"close":98.26,"volume":1880},{"time":1709763200,"open":98.26,"high":101.09,"low":97.16,"close":99.99,"volume":1560},{"time":1709849600,"open":99.99,"high":101.66,"low":98.89,"close":100.56,"volume":1240},{"time":1709936000,"open":100.56,"high":101.66,"low":98.87,"close":99.97,"volume":2280},{"time":1710022400,"open":99.97,"high":103.17,"low":98.87,"close":102.07,"volume":1960},{"time":1710108800,"open":102.07,"high":104.09,"low":100.97,"close":102.99,"volume":1640},{"time":1710195200,"open":102.99,"high":104.09,"low":101.63,"close":102.73,"volume":1320},{"time":1710281600,"open":102.73,"high":106.22,"low":101.63,"close":105.12,"volume":1000},{"time":1710368000,"open":105.12,"high":107.4,"low":104.02,"close":106.3,"volume":2040},{"time":1710454400,"open":106.3,"high":107.4,"low":105.14,"close":106.24,"volume":1720},{"time":1710540800,"open":106.24,"high":109.88,"low":105.14,"close":108.78,"volume":1400},{"time":1710627200,"open":108.78,"high":111.14,"low":107.68,"close":110.04,"volume":1080},{"time":1710713600,"open":110.04,"high":114.95,"low":108.94,"close":113.85,"volume":2120},{"time":1710800000,"open":113.85,"high":117.44,"low":112.75,"close":116.34,"volume":1800},{"time":1710886400,"open":116.34,"high":118.56,"low":115.24,"close":117.46,"volume":1480},{"time":1710972800,"open":117.46,"high":122.16,"low":116.36,"close":121.06,"volume":1160},{"time":1711059200,"open":121.06,"high":124.36,"low":119.96,"close":123.26,"volume":2200},{"time":1711145600,"open":123.26,"high":125.11,"low":122.16,"close":124.01,"volume":1880},{"time":1711232000,"open":124.01,"high":128.26,"low":122.91,"close":127.16,"volume":1560},{"time":1711318400,"open":127.16,"high":129.92,"low":126.06,"close":128.82,"volume":1240},{"time":1711404800,"open":128.82,"high":130.07,"low":127.72,"close":128.97,"volume":2280},{"time":1711491200,"open":128.97,"high":132.53,"low":127.87,"close":131.43,"volume":1960},{"time":1711577600,"open":131.43,"high":133.44,"low":130.33,"close":132.34,"volume":1640},{"time":1711664000,"open":132.34,"high":136.62,"low":131.24,"close":135.52,"volume":1320},{"time":1711750400,"open":135.52,"high":138.21,"low":134.42,"close":137.11,"volume":1000},{"time":1711836800,"open":137.11,"high":138.21,"low":135.98,"close":137.08,"volume":2040},{"time":1711923200,"open":137.08,"high":140.39,"low":135.98,"close":139.29,"volume":1720},{"time":1712009600,"open":139.29,"high":140.96,"low":138.19,"close":139.86,"volume":1400},{"time":1712096000,"open":139.86,"high":140.96,"low":137.7,"close":138.8,"volume":1080},{"time":1712182400,"open":138.8,"high":141.04,"low":137.7,"close":139.94,"volume":2120},{"time":1712268800,"open":139.94,"high":141.04,"low":138.33,"close":139.43,"volume":1800},{"time":1712355200,"open":139.43,"high":140.53,"low":136.19,"close":137.29,"volume":1480},{"time":1712441600,"open":137.29,"high":138.46,"low":136.19,"close":137.36,"volume":1160},{"time":1712528000,"open":137.36,"high":138.46,"low":134.69,"close":135.79,"volume":2200},{"time":1712614400,"open":135.79,"high":137.56,"low":134.69,"close":136.46,"volume":1880},{"time":1712700800,"open":136.46,"high":137.56,"low":134.42,"close":135.52,"volume":1560},{"time":1712787200,"open":135.52,"high":136.62,"low":131.89,"close":132.99,"volume":1240},{"time":1712873600,"open":132.99,"high":134.09,"low":131.64,"close":132.74,"volume":2280},{"time":1712960000,"open":132.74,"high":133.84,"low":129.84,"close":130.94,"volume":1960},{"time":1713046400,"open":130.94,"high":132.04,"low":126.51,"close":127.61,"volume":1640},{"time":1713132800,"open":127.61,"high":128.71,"low":125.53,"close":126.63,"volume":1320},{"time":1713219200,"open":126.63,"high":127.73,"low":123.06,"close":124.16,"volume":1000},{"time":1713305600,"open":124.16,"high":125.26,"low":119.15,"close":120.25,"volume":2040},{"time":1713392000,"open":120.25,"high":121.35,"low":117.65,"close":118.75,"volume":1720},{"time":1713478400,"open":118.75,"high":119.85,"low":114.75,"close":115.85,"volume":1400},{"time":1713564800,"open":115.85,"high":116.95,"low":114.33,"close":115.43,"volume":1080},{"time":1713651200,"open":115.43,"high":116.53,"low":112.57,"close":113.67,"volume":2120},{"time":1713737600,"open":113.67,"high":114.77,"low":109.48,"close":110.58,"volume":1800},{"time":1713824000,"open":110.58,"high":111.68,"low":108.95,"close":110.05,"volume":1480},{"time":1713910400,"open":110.05,"high":111.15,"low":107.14,"close":108.24,"volume":1160},{"time":1713996800,"open":108.24,"high":109.34,"low":104.09,"close":105.19,"volume":2200},{"time":1714083200,"open":105.19,"high":106.29,"low":103.66,"close":104.76,"volume":1880},{"time":1714169600,"open":104.76,"high":105.86,"low":102.02,"close":103.12,"volume":1560},{"time":1714256000,"open":103.12,"high":104.22,"low":99.18,"close":100.28,"volume":1240},{"time":1714342400,"open":100.28,"high":101.38,"low":99.02,"close":100.12,"volume":2280},{"time":1714428800,"open":100.12,"high":101.22,"low":97.68,"close":98.78,"volume":1960},{"time":1714515200,"open":98.78,"high":101.23,"low":97.68,"close":100.13,"volume":1640},{"time":1714601600,"open":100.13,"high":101.42,"low":99.03,"close":100.32,"volume":1320},{"time":1714688000,"open":100.32,"high":101.42,"low":98.26,"close":99.36,"volume":1000},{"time":1714774400,"open":99.36,"high":102.19,"low":98.26,"close":101.09,"volume":2040},{"time":1714860800,"open":101.09,"high":102.76,"low":99.99,"close":101.66,"volume":1720},{"time":1714947200,"open":101.66,"high":102.76,"low":99.96,"close":101.06,"volume":1400},{"time":1715033600,"open":101.06,"high":104.23,"low":99.96,"close":103.13,"volume":1080},{"time":1715120000,"open":103.13,"high":105.11,"low":102.03,"close":104.01,"volume":2120},{"time":1715206400,"open":104.01,"high":105.11,"low":102.59,"close":103.69,"volume":1800},{"time":1715292800,"open":103.69,"high":107.1,"low":102.59,"close":106,"volume":1480},{"time":1715379200,"open":106,"high":108.16,"low":104.9,"close":107.06,"volume":1160},{"time":1715465600,"open":107.06,"high":111.8,"low":105.96,"close":110.7,"volume":2200},{"time":1715552000,"open":110.7,"high":114.16,"low":109.6,"close":113.06,"volume":1880},{"time":1715638400,"open":113.06,"high":115.21,"low":111.96,"close":114.11,"volume":1560},{"time":1715724800,"open":114.11,"high":118.76,"low":113.01,"close":117.66,"volume":1240},{"time":1715811200,"open":117.66,"high":120.96,"low":116.56,"close":119.86,"volume":2280},{"time":1715897600,"open":119.86,"high":121.76,"low":118.76,"close":120.66,"volume":1960},{"time":1715984000,"open":120.66,"high":124.99,"low":119.56,"close":123.89,"volume":1640},{"time":1716070400,"open":123.89,"high":126.77,"low":122.79,"close":125.67,"volume":1320},{"time":1716156800,"open":125.67,"high":127.08,"low":124.57,"close":125.98,"volume":1000},{"time":1716243200,"open":125.98,"high":129.74,"low":124.88,"close":128.64,"volume":2040},{"time":1716329600,"open":128.64,"high":130.88,"low":127.54,"close":129.78,"volume":1720},{"time":1716416000,"open":129.78,"high":134.33,"low":128.68,"close":133.23,"volume":1400},{"time":1716502400,"open":133.23,"high":136.21,"low":132.13,"close":135.11,"volume":1080},{"time":1716588800,"open":135.11,"high":136.5,"low":134.01,"close":135.4,"volume":2120},{"time":1716675200,"open":135.4,"high":139.05,"low":134.3,"close":137.95,"volume":1800},{"time":1716761600,"open":137.95,"high":139.98,"low":136.85,"close":138.88,"volume":1480},{"time":1716848000,"open":138.88,"high":139.98,"low":137.08,"close":138.18,"volume":1160},{"time":1716934400,"open":138.18,"high":140.79,"low":137.08,"close":139.69,"volume":2200},{"time":1717020800,"open":139.69,"high":140.79,"low":138.47,"close":139.57,"volume":1880},{"time":1717107200,"open":139.57,"high":140.67,"low":136.7,"close":137.8,"volume":1560},{"time":1717193600,"open":137.8,"high":139.34,"low":136.7,"close":138.24,"volume":1240}];
+  var overlaySeries = [];
+  var panel1Series = [{"name":"RSI","data":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,99.07692307692311,99.17599830974015,99.21527960500862,99.3251938877371,99.37888477911423,99.39165568856376,99.45998431109,99.48744083510387,98.01588228561936,98.17963024378227,98.20456373884785,98.40389774908985,98.46876804398686,95.04816412765271,95.38853254232595,94.57339157007843,86.0912997412301,86.37333377999724,80.80796033570826,69.58125126986289,67.46367898229404,60.226195972467366,60.413294945525735,55.79649848366639,47.79566469567603,46.266383579277374,41.526528951063966,35.00484845037455,33.2010610558454,29.57598648657617,25.03323489180781,23.627463868519015,21.158997703239564,21.0112479988439,19.753009264163907,17.629187923116604,17.58377489283687,16.60852397756888,14.879965447172964,15.683441520574192,14.980058640555399,13.543647935531126,15.868543572416343,15.406717431062845,23.8965259000652,27.44403977625916,27.114498281596852,35.90712246785053,39.93663425383718,40.06545742474129,48.071630266570025,51.786359403010636,52.172848180290806,58.64639978835719,61.551632294536034,68.21929249798441,71.65780548693664,73.07804785137824,76.95030386507005,78.88693258051786,79.46537572916716,81.89367229591494,82.9639790697304,82.71493120729801,84.31572907751817,84.74263197906227,86.57111231546527,87.2834441970648,85.83210639933067,86.99638132399967,87.11961293388494,81.11761605457187,81.83336659843701,78.18575067298832,68.77002875761214,67.75477436675827,61.393467806964765,62.1030482292014,58.09480040902547,50.126937140795796,48.90996592269534,44.035248038192485,37.07608722108289,35.18334414310715,31.220043723911374,26.265020605529926,24.684207014009374,21.94510388269019,21.654549019026504,20.18828478708589,17.85578327723094,17.61558417967295,16.45356878969848,14.604676344870583,14.522494479187884,13.680697136989096,12.239450373050701,12.992675618134186,12.407208601063601,19.384419872685967,21.600275593181706,20.958125182197946,29.043858780017587,32.3107531573674,31.864255602234067,40.063479854530954,43.667799240975974,43.52447514460682,50.87513647450772,54.06884320377809,62.09380514139354,66.24465652323633,67.94496086447495,72.70430818921679,75.13405448816795,75.92097170324921,78.93604552450086,80.33359198782163,80.45975273645627,82.44834529602517,83.13220200978486,85.28921737069513,86.23690587867574,86.12416959942696,87.42802584922566,87.74780625636282,83.49454400271819,84.37189980114896,82.2651444943834,73.92392470414586,74.01673078716863,68.15758000386141,69.27534777908498,65.78620999456386,57.405677691912416,56.637878089974,51.31602121938359,43.22430495015859,41.16697859671007,36.457069858253995,30.506937823742746,28.579839751955262,25.2578857365081,24.80814310025889,22.962946122279945,20.13180403735022,19.683534508910085,18.19361466380974,15.996330902518622,15.70829312559934,14.626533990124244,12.961863795980577,12.872973982213068,12.123133424915153,17.34666326076639,18.084668130759255,17.24673742792818,24.074014834725077,26.233426635394252,25.414056549046336,33.16945096845329,36.206289996505795,35.573262707495985,43.282355572286896,46.44888979880796,55.61320451169432,60.35083187672157,62.27987615287429,67.95629660896483,70.88084753308931,71.88568535936255,75.55367459168515,77.3104963816619,77.61224894284834,80.06245333056138,81.02112566049477,83.59236952894555,84.80078793285271,84.98449933589865,86.52662034215462,87.04902674765819,84.39652140610373,85.42803300737435,84.94742402520698,77.97883396927143,78.45205565876059],"type":"line","color":"#9c27b0","position":"panel","priceLines":[{"price":70,"title":"OB","color":"#ff5252"},{"price":30,"title":"OS","color":"#4caf50"}]},{"name":"RSI SMA","data":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],"type":"line","color":"#ff9800","position":"panel"}];
+  var panel2Series = [];
+
+  var chartOptions = {
+    autoSize: true,
+    layout: { background: { type: 'solid', color: "#131722" }, textColor: "#d1d4dc" },
+    grid: { vertLines: { color: "#1e222d" }, horzLines: { color: "#1e222d" } },
+    crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+    leftPriceScale: { visible: false },
+    rightPriceScale: { borderColor: "#2a2e39", mode: 0, minimumWidth: 80 },
+    timeScale: { borderColor: "#2a2e39", timeVisible: true, rightOffset: 5 },
+  };
+
+  var mainChart = LightweightCharts.createChart(document.getElementById('main-chart'), chartOptions);
+  window.__charts.push(mainChart);
+
+  // Serie alineada a ohlcv: el warm-up (NaN/null) se emite como whitespace ({ time })
+  // para que todos los paneles tengan los mismos índices lógicos y el scroll quede sincronizado.
+  function plotAligned(chart, s) {
+    var mapped = ohlcv.map(function(c, i) {
+      var v = s.data[i];
+      if (v == null || isNaN(v)) return { time: c.time };
+      var point = { time: c.time, value: v };
+      if (s.colors && s.colors[i]) point.color = s.colors[i];
+      return point;
+    });
+    var ser = addTypedSeries(chart, s.type, s.color, s.name, mapped);
+    ser.setData(mapped);
+    (s.priceLines || []).forEach(function(pl) {
+      ser.createPriceLine({ price: pl.price, color: pl.color || "#2a2e39", lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: pl.title || '' });
+    });
+  }
+
+  var UP = "#26a69a";
+  var DOWN = "#ef5350";
+  var priceSeries;
+  var candleType = "candlestick";
+  if (candleType === 'bar') {
+    priceSeries = mainChart.addSeries(LightweightCharts.BarSeries, { upColor: UP, downColor: DOWN });
+    priceSeries.setData(ohlcv);
+  } else if (candleType === 'line') {
+    priceSeries = mainChart.addSeries(LightweightCharts.LineSeries, { color: UP });
+    priceSeries.setData(ohlcv.map(function(c) { return { time: c.time, value: c.close }; }));
+  } else if (candleType === 'area') {
+    priceSeries = mainChart.addSeries(LightweightCharts.AreaSeries, { lineColor: UP, topColor: UP + '66', bottomColor: UP + '00' });
+    priceSeries.setData(ohlcv.map(function(c) { return { time: c.time, value: c.close }; }));
+  } else if (candleType === 'baseline') {
+    priceSeries = mainChart.addSeries(LightweightCharts.BaselineSeries, { baseValue: { type: 'price', price: ohlcv[0].close } });
+    priceSeries.setData(ohlcv.map(function(c) { return { time: c.time, value: c.close }; }));
+  } else {
+    priceSeries = mainChart.addSeries(LightweightCharts.CandlestickSeries, { upColor: UP, downColor: DOWN, borderUpColor: UP, borderDownColor: DOWN, wickUpColor: UP, wickDownColor: DOWN });
+    priceSeries.setData(ohlcv);
+  }
+
+  
+  var volumeSeries = mainChart.addSeries(LightweightCharts.HistogramSeries, {
+    color: 'rgba(38,166,154,0.3)',
+    priceFormat: { type: 'volume' },
+    priceScaleId: 'volume',
+  });
+  mainChart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+  volumeSeries.setData(ohlcv.filter(function(c) { return c.volume != null; }).map(function(c) {
+    return { time: c.time, value: c.volume, color: c.close >= c.open ? UP + '4d' : DOWN + '4d' };
+  }));
+  
+
+  overlaySeries.forEach(function(s) { plotAligned(mainChart, s); });
+
+  mainChart.timeScale().fitContent();
+
+  
+  var panel1Chart = LightweightCharts.createChart(document.getElementById('panel1-chart'), chartOptions);
+  window.__charts.push(panel1Chart);
+  panel1Chart.timeScale().applyOptions({ visible: true });
+  panel1Series.forEach(function(s) { plotAligned(panel1Chart, s); });
+  panel1Chart.timeScale().fitContent();
+  
+
+  
+
+  
+  mainChart.timeScale().subscribeVisibleLogicalRangeChange(function(range) {
+    if (range) panel1Chart.timeScale().setVisibleLogicalRange(range);
+    
+  });
+  
+  
+
+  // autoSize puede medir el contenedor después de crear el gráfico: reajustar al ancho final
+  requestAnimationFrame(function() {
+    window.__charts.forEach(function(c) { c.timeScale().fitContent(); });
+  });
+
+  // Export button
+  document.getElementById('btn-export').addEventListener('click', function() {
+    var canvases = window.__charts.map(function(c) { return c.takeScreenshot(); });
+    if (!canvases.length) return;
+
+    var headerH = 36;
+    var totalH = canvases.reduce(function(s, c) { return s + c.height; }, 0) + headerH;
+    var out = document.createElement('canvas');
+    out.width = canvases[0].width;
+    out.height = totalH;
+    var ctx = out.getContext('2d');
+
+    // Draw header background + text
+    ctx.fillStyle = "#131722";
+    ctx.fillRect(0, 0, out.width, headerH);
+    ctx.fillStyle = "#d1d4dc";
+    ctx.font = 'bold 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillText("DEMO", 16, 23);
+    ctx.font = '13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.globalAlpha = 0.6;
+    ctx.fillText("1d", 16 + ctx.measureText("DEMO  ").width + 4, 23);
+    ctx.globalAlpha = 1;
+
+    // Draw chart canvases below header
+    var y = headerH;
+    canvases.forEach(function(c) { ctx.drawImage(c, 0, y); y += c.height; });
+
+    var link = document.createElement('a');
+    var slug = "DEMO".replace(/[^a-zA-Z0-9]/g, '-').toLowerCase();
+    link.download = slug + '-' + "1d".replace(/[^a-zA-Z0-9]/g, '-').toLowerCase() + '.png';
+    link.href = out.toDataURL('image/png');
+    link.click();
+  });
+})();
+</script>
+</body>
+</html>
