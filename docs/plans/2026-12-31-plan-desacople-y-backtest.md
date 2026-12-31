@@ -20,6 +20,21 @@ la plataforma privada lo consuma como librería, sin duplicar código ni funcion
 | F3 | la plataforma privada | Paper trading sobre el mismo runner + SimBroker con velas en vivo; `execution` implementa la interfaz `Broker` | Mismas métricas en backtest y en sesiones de paper |
 | F4 | vela-mcp | Walk-forward (entrenamiento / validación / prueba), barrido de parámetros con Sharpe deflactado, opción `anonymize` (sin símbolo ni fechas, precios normalizados), resultados versionados con hash de datos | Reporte por tramo y advertencia de sobreajuste |
 
+## Estimación de impacto en vela-mcp (medida sobre el código, 2026-12-31)
+
+- **F0 no reescribe**: ~4 100 de las ~5 700 líneas de `src/` pasan a `packages/core` sin cambios
+  (intérprete Pine, dibujos y operaciones, render HTML, i18n, sanitize, parser de OHLCV, tipos);
+  ~1 300 quedan en `packages/server` (HTTP y seguridad, herramientas MCP, capturas, almacenamiento,
+  almacenes de temas e indicadores).
+- **Puntos a tocar (~150–250 líneas)**: el render recibe el `Theme` resuelto en vez de importar el
+  almacén de temas; la parte pura de `generate-chart.ts` pasa a core como `buildChart()` y la
+  herramienta queda como envoltorio; `interp.ts` usa `node:crypto` para su caché (aceptable en Node);
+  configuración de workspace, rutas, CI, galería y smoke.
+- **F1 es aditiva**: ~1 500–2 500 líneas nuevas (`strategy.*`, SimBroker, métricas, `run_backtest`,
+  paneles, pruebas) sin reescribir lo existente.
+- Las pruebas actuales (84 unitarias, 38 de smoke) sirven de red para comprobar que F0 no cambia el
+  comportamiento.
+
 ## Fuera de alcance de vela-mcp
 
 Descarga y validación de datos de mercado, paper trading en tiempo real, brokers reales, sistema
