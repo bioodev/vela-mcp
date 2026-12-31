@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html>
+<html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Operaciones · Long ganadora y Short perdedora — diario · datos sintéticos</title>
+<title>Operaciones · Largo ganador y corto perdedor — diario · datos sintéticos</title>
 <script src="https://unpkg.com/lightweight-charts@5.2.0/dist/lightweight-charts.standalone.production.js" integrity="sha384-q1KYLSKHgBnW5tWYGGR8+6YV4/iPy31dILoF2I1OD7XiVUvHEp/TaxIQVmB0j3R2" crossorigin="anonymous"></script>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -29,11 +29,11 @@
 <body>
 <div id="wrapper">
   <div id="header">
-    <span class="symbol">Operaciones · Long ganadora y Short perdedora</span>
+    <span class="symbol">Operaciones · Largo ganador y corto perdedor</span>
     <span class="tf">diario · datos sintéticos</span>
     
     <span class="spacer"></span>
-    <button id="btn-export" title="Export as PNG">
+    <button id="btn-export" title="Descargar como PNG">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
         <path d="M8 2v8M5 7l3 3 3-3M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/>
       </svg>
@@ -100,6 +100,15 @@
     return 'rgba(' + r + ',' + g + ',' + b + ',' + (+(a * k).toFixed(3)) + ')';
   }
 
+  // Idioma: separador decimal y fechas del eje según options.locale (el eje de precios usa la misma coma que las etiquetas).
+  var LOCALE_TAG = "es-ES";
+  var velaFormats = {};
+  function velaNum(v, digits) {
+    var f = velaFormats[digits] || (velaFormats[digits] = new Intl.NumberFormat(LOCALE_TAG, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false, signDisplay: 'negative' }));
+    return f.format(v);
+  }
+  var LOCALIZATION = { locale: LOCALE_TAG, priceFormatter: function(p) { var a = Math.abs(p); return velaNum(p, a === 0 || a >= 1 ? 2 : a >= 0.01 ? 4 : 6); } };
+
   window.__charts = [];
   
   var ohlcv = [{"time":1704067200,"open":99.76,"high":100.13,"low":98.85,"close":99.62,"volume":546793},{"time":1704153600,"open":99.44,"high":99.83,"low":95.25,"close":96.71,"volume":906556},{"time":1704240000,"open":96.67,"high":98.58,"low":95.09,"close":97.49,"volume":538969},{"time":1704326400,"open":97.48,"high":98.43,"low":96.54,"close":98.22,"volume":570340},{"time":1704412800,"open":98.45,"high":101.04,"low":98.25,"close":99.65,"volume":612113},{"time":1704499200,"open":99.71,"high":100.56,"low":98.52,"close":98.79,"volume":785854},{"time":1704585600,"open":98.83,"high":99.6,"low":97.38,"close":98.03,"volume":706447},{"time":1704672000,"open":98.35,"high":99.03,"low":96.9,"close":97.49,"volume":566359},{"time":1704758400,"open":97.34,"high":97.64,"low":97.07,"close":97.64,"volume":747697},{"time":1704844800,"open":97.72,"high":98.25,"low":97.36,"close":97.63,"volume":588163},{"time":1704931200,"open":98,"high":98.86,"low":97.31,"close":98.4,"volume":748323},{"time":1705017600,"open":98.1,"high":98.81,"low":97.53,"close":97.86,"volume":817161},{"time":1705104000,"open":97.52,"high":97.95,"low":96.77,"close":97.69,"volume":629005},{"time":1705190400,"open":97.35,"high":97.73,"low":94.72,"close":95.88,"volume":595826},{"time":1705276800,"open":95.97,"high":96.98,"low":95.86,"close":96.93,"volume":658489},{"time":1705363200,"open":97,"high":97.36,"low":95.78,"close":96.03,"volume":962916},{"time":1705449600,"open":95.63,"high":96.13,"low":94.05,"close":94.64,"volume":660003},{"time":1705536000,"open":94.02,"high":95.56,"low":93.63,"close":94.7,"volume":628300},{"time":1705622400,"open":94.44,"high":95.08,"low":92.79,"close":93.68,"volume":547447},{"time":1705708800,"open":93.28,"high":94.16,"low":91.84,"close":92.13,"volume":724185},{"time":1705795200,"open":92.02,"high":95.18,"low":91.98,"close":92.86,"volume":913309},{"time":1705881600,"open":92.37,"high":92.68,"low":90.06,"close":90.8,"volume":880235},{"time":1705968000,"open":90.37,"high":90.66,"low":86.27,"close":87.07,"volume":1066361},{"time":1706054400,"open":87,"high":87.95,"low":84.56,"close":84.62,"volume":874983},{"time":1706140800,"open":84.17,"high":85.17,"low":82.77,"close":83.71,"volume":560025},{"time":1706227200,"open":83.48,"high":83.89,"low":81.77,"close":82.49,"volume":756535},{"time":1706313600,"open":82.22,"high":82.91,"low":82.09,"close":82.6,"volume":802221},{"time":1706400000,"open":82.09,"high":82.62,"low":81.41,"close":81.53,"volume":630341},{"time":1706486400,"open":81.57,"high":82.29,"low":80.71,"close":80.85,"volume":713547},{"time":1706572800,"open":80.8,"high":81.11,"low":78.68,"close":79.45,"volume":594470},{"time":1706659200,"open":79.7,"high":81.24,"low":78.85,"close":81.17,"volume":827575},{"time":1706745600,"open":81.24,"high":83.06,"low":80.88,"close":83,"volume":984512},{"time":1706832000,"open":83.38,"high":84.67,"low":82.49,"close":84.22,"volume":958101},{"time":1706918400,"open":83.88,"high":84.15,"low":83.33,"close":84.01,"volume":683700},{"time":1707004800,"open":84.32,"high":85.74,"low":84.13,"close":85.44,"volume":650567},{"time":1707091200,"open":85.8,"high":86.45,"low":85.25,"close":86.04,"volume":683362},{"time":1707177600,"open":86.57,"high":90.03,"low":86.52,"close":89.01,"volume":1071879},{"time":1707264000,"open":88.8,"high":88.9,"low":86.97,"close":87.57,"volume":1020961},{"time":1707350400,"open":87.5,"high":90.01,"low":87.27,"close":89.33,"volume":934922},{"time":1707436800,"open":88.99,"high":89.16,"low":88.47,"close":88.76,"volume":558822},{"time":1707523200,"open":89.07,"high":92.3,"low":88.13,"close":91.95,"volume":783189},{"time":1707609600,"open":91.7,"high":94.93,"low":90.58,"close":94.22,"volume":683634},{"time":1707696000,"open":94.54,"high":95.58,"low":94.13,"close":94.54,"volume":656187},{"time":1707782400,"open":94.94,"high":96.67,"low":94.88,"close":96.44,"volume":831506},{"time":1707868800,"open":96.78,"high":97.85,"low":95.31,"close":97.77,"volume":743560},{"time":1707955200,"open":97.61,"high":100.92,"low":97.22,"close":99.78,"volume":1040438},{"time":1708041600,"open":100.45,"high":102.46,"low":99.17,"close":101.43,"volume":845419},{"time":1708128000,"open":101.4,"high":101.67,"low":100.03,"close":100.09,"volume":701764},{"time":1708214400,"open":100.22,"high":100.24,"low":99.76,"close":99.91,"volume":679203},{"time":1708300800,"open":100.2,"high":100.94,"low":99.06,"close":100.49,"volume":820853},{"time":1708387200,"open":100.33,"high":101.23,"low":97.3,"close":97.93,"volume":810979},{"time":1708473600,"open":98.56,"high":99.27,"low":96.51,"close":98.98,"volume":772481},{"time":1708560000,"open":98.8,"high":99.94,"low":96.37,"close":96.42,"volume":786257},{"time":1708646400,"open":96.43,"high":98.36,"low":95.31,"close":98.01,"volume":693525},{"time":1708732800,"open":98.25,"high":100.32,"low":97.92,"close":99.64,"volume":874754},{"time":1708819200,"open":99.74,"high":101.37,"low":99.03,"close":101.33,"volume":978776},{"time":1708905600,"open":101.29,"high":101.94,"low":99.1,"close":99.83,"volume":855054},{"time":1708992000,"open":99.79,"high":102.85,"low":99,"close":102.24,"volume":1107743},{"time":1709078400,"open":101.93,"high":106.58,"low":101.3,"close":105.33,"volume":1190365},{"time":1709164800,"open":106.09,"high":108.07,"low":104.89,"close":107.85,"volume":995558},{"time":1709251200,"open":107.36,"high":107.89,"low":105.13,"close":105.68,"volume":962509},{"time":1709337600,"open":106.13,"high":106.78,"low":104.91,"close":106.04,"volume":718416},{"time":1709424000,"open":105.81,"high":108.04,"low":104.5,"close":107.76,"volume":713645},{"time":1709510400,"open":108.11,"high":110.38,"low":108.03,"close":109.83,"volume":964309},{"time":1709596800,"open":109.85,"high":110.93,"low":108.29,"close":109.37,"volume":848640},{"time":1709683200,"open":109.1,"high":110.11,"low":106.77,"close":109.72,"volume":736958},{"time":1709769600,"open":109.05,"high":109.41,"low":107.68,"close":108.27,"volume":794751},{"time":1709856000,"open":108.39,"high":108.96,"low":108.34,"close":108.64,"volume":788876},{"time":1709942400,"open":108.33,"high":110.35,"low":108.15,"close":109.26,"volume":696614},{"time":1710028800,"open":108.99,"high":111.28,"low":108.14,"close":111.2,"volume":713887},{"time":1710115200,"open":111.36,"high":112.75,"low":110.71,"close":112.52,"volume":784882},{"time":1710201600,"open":112.28,"high":114.65,"low":111.82,"close":114.65,"volume":847194},{"time":1710288000,"open":114.35,"high":118.31,"low":113.92,"close":116.92,"volume":823513},{"time":1710374400,"open":116.91,"high":117.4,"low":115.33,"close":116.03,"volume":778435},{"time":1710460800,"open":115.79,"high":116.38,"low":114.94,"close":115.68,"volume":754571},{"time":1710547200,"open":115.87,"high":116.81,"low":114.71,"close":114.83,"volume":854201},{"time":1710633600,"open":114.78,"high":115.94,"low":112.55,"close":113.8,"volume":575890},{"time":1710720000,"open":113.73,"high":116.27,"low":112.97,"close":115.08,"volume":582860},{"time":1710806400,"open":114.82,"high":117.56,"low":114.66,"close":115.92,"volume":801561},{"time":1710892800,"open":115.57,"high":116.19,"low":112.94,"close":114.65,"volume":853085},{"time":1710979200,"open":114.11,"high":114.73,"low":113.48,"close":114.72,"volume":719693},{"time":1711065600,"open":114.31,"high":115.66,"low":113.73,"close":113.96,"volume":598751},{"time":1711152000,"open":113.93,"high":115.77,"low":113.82,"close":115.72,"volume":894081},{"time":1711238400,"open":115.62,"high":116.37,"low":114.13,"close":114.2,"volume":573993},{"time":1711324800,"open":114.21,"high":115.28,"low":113,"close":113.16,"volume":776222},{"time":1711411200,"open":113.43,"high":114.53,"low":113.23,"close":113.93,"volume":433682},{"time":1711497600,"open":113.92,"high":116.45,"low":113.77,"close":116.21,"volume":754938},{"time":1711584000,"open":116.26,"high":116.5,"low":114.69,"close":115.09,"volume":815597},{"time":1711670400,"open":115.66,"high":116.88,"low":115.34,"close":116.31,"volume":641469},{"time":1711756800,"open":116.37,"high":117.94,"low":115.2,"close":115.77,"volume":666035},{"time":1711843200,"open":115.51,"high":117.38,"low":115.2,"close":116.01,"volume":691258},{"time":1711929600,"open":116.27,"high":118.15,"low":115.08,"close":117.68,"volume":706380},{"time":1712016000,"open":117.32,"high":119.02,"low":116.85,"close":117.09,"volume":652210},{"time":1712102400,"open":116.61,"high":117.07,"low":114.39,"close":115.64,"volume":624096},{"time":1712188800,"open":116.15,"high":116.77,"low":114.73,"close":115.02,"volume":755248},{"time":1712275200,"open":115.21,"high":117.11,"low":114.89,"close":116.61,"volume":826841},{"time":1712361600,"open":116.54,"high":119.44,"low":116.33,"close":119.17,"volume":805916},{"time":1712448000,"open":119.78,"high":122.49,"low":119.41,"close":122.32,"volume":825314},{"time":1712534400,"open":122.56,"high":123.44,"low":119.27,"close":121.11,"volume":700407},{"time":1712620800,"open":120.33,"high":123.3,"low":119.59,"close":121.92,"volume":621867},{"time":1712707200,"open":121.4,"high":123.1,"low":120.16,"close":121.27,"volume":789037},{"time":1712793600,"open":120.65,"high":124.84,"low":120.52,"close":123.73,"volume":1016510},{"time":1712880000,"open":123.08,"high":125.49,"low":122.59,"close":124.28,"volume":618757},{"time":1712966400,"open":125.32,"high":128.56,"low":125.32,"close":127.67,"volume":1002200},{"time":1713052800,"open":127.32,"high":128.25,"low":126.48,"close":127.06,"volume":845573},{"time":1713139200,"open":127.8,"high":130.7,"low":126.74,"close":129.98,"volume":959071},{"time":1713225600,"open":129.57,"high":129.86,"low":126.46,"close":127.04,"volume":1084227},{"time":1713312000,"open":125.98,"high":127.01,"low":124.79,"close":125.36,"volume":852303},{"time":1713398400,"open":125.41,"high":127.01,"low":125.34,"close":126.41,"volume":556070},{"time":1713484800,"open":126.32,"high":127.37,"low":123.98,"close":124.93,"volume":995633},{"time":1713571200,"open":125,"high":126.5,"low":124.48,"close":125.72,"volume":696256},{"time":1713657600,"open":125.97,"high":127.01,"low":124.79,"close":126.3,"volume":770778},{"time":1713744000,"open":126.02,"high":127.59,"low":121.71,"close":121.87,"volume":1050858},{"time":1713830400,"open":121.81,"high":126.14,"low":120.71,"close":125.86,"volume":864155},{"time":1713916800,"open":125.04,"high":125.14,"low":124.1,"close":124.23,"volume":615152},{"time":1714003200,"open":125.42,"high":126.76,"low":125.42,"close":126.23,"volume":971543},{"time":1714089600,"open":125.66,"high":125.8,"low":125.46,"close":125.49,"volume":849431},{"time":1714176000,"open":125.24,"high":125.93,"low":123.77,"close":125.26,"volume":527592},{"time":1714262400,"open":124.59,"high":126.06,"low":122.92,"close":125.63,"volume":600110},{"time":1714348800,"open":125.48,"high":127.44,"low":124.2,"close":126.92,"volume":789062},{"time":1714435200,"open":126.57,"high":127.18,"low":123.87,"close":125,"volume":683534},{"time":1714521600,"open":124.81,"high":125.24,"low":122.67,"close":122.88,"volume":824431},{"time":1714608000,"open":123.2,"high":125.34,"low":122.43,"close":124.75,"volume":631371},{"time":1714694400,"open":124.39,"high":126.95,"low":123.55,"close":126.27,"volume":646240},{"time":1714780800,"open":126.33,"high":127.99,"low":125.15,"close":127.53,"volume":850243},{"time":1714867200,"open":126.51,"high":131.42,"low":125.73,"close":129.5,"volume":746506},{"time":1714953600,"open":130.16,"high":131.76,"low":127.6,"close":128.64,"volume":749419},{"time":1715040000,"open":129.12,"high":129.23,"low":128.96,"close":129.19,"volume":598058},{"time":1715126400,"open":128.88,"high":130.37,"low":123.63,"close":123.81,"volume":1371391},{"time":1715212800,"open":123.86,"high":124.02,"low":122.74,"close":123.51,"volume":802947},{"time":1715299200,"open":123.62,"high":124.57,"low":123.36,"close":123.44,"volume":761333},{"time":1715385600,"open":123.1,"high":124.92,"low":122.65,"close":124.7,"volume":740958},{"time":1715472000,"open":125.04,"high":128.69,"low":124.59,"close":128.13,"volume":1044781},{"time":1715558400,"open":128.48,"high":128.5,"low":126.48,"close":126.52,"volume":877274},{"time":1715644800,"open":126.02,"high":127.11,"low":123.07,"close":124.29,"volume":946518},{"time":1715731200,"open":124.22,"high":125.82,"low":123.3,"close":125.72,"volume":889917},{"time":1715817600,"open":125.48,"high":125.73,"low":122.1,"close":122.25,"volume":899101},{"time":1715904000,"open":122.62,"high":124.56,"low":122.26,"close":122.59,"volume":703444},{"time":1715990400,"open":123.09,"high":123.39,"low":121.18,"close":121.45,"volume":896998},{"time":1716076800,"open":121.14,"high":123.51,"low":120.74,"close":123.14,"volume":801782},{"time":1716163200,"open":123.29,"high":124.26,"low":123.23,"close":123.97,"volume":460723},{"time":1716249600,"open":122.87,"high":123.41,"low":121.25,"close":121.27,"volume":881101},{"time":1716336000,"open":121.12,"high":121.91,"low":120.58,"close":120.68,"volume":523828},{"time":1716422400,"open":120.23,"high":123.51,"low":119.28,"close":123.42,"volume":907705},{"time":1716508800,"open":122.88,"high":123.38,"low":118.22,"close":119.36,"volume":898389}];
@@ -112,6 +121,7 @@
 
   var chartOptions = {
     autoSize: true,
+    localization: LOCALIZATION,
     layout: { background: { type: 'solid', color: "#0b0e14" }, textColor: "#c9cfda" },
     grid: { vertLines: { color: "#141923" }, horzLines: { color: "#141923" } },
     crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
@@ -278,7 +288,7 @@
       row.appendChild(sw); row.appendChild(nm); row.appendChild(val); box.appendChild(row);
       items.push({ ser: ser, val: val, sw: sw, s: s });
     };
-    function fmt(v) { return v == null || isNaN(v) ? '' : Math.abs(v) >= 1000 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(2) : v.toFixed(4); }
+    function fmt(v) { return v == null || isNaN(v) ? '' : velaNum(v, Math.abs(v) >= 1000 ? 0 : Math.abs(v) >= 1 ? 2 : 4); }
     // Sin cursor: valor de la última vela (vacío si la serie es na ahí).
     function show(param) {
       items.forEach(function(it) {
@@ -369,20 +379,48 @@
     ctx.fillText(text, left + 6, y + 0.5);
     return { x: left, y: y - h / 2, w: w, h: h };
   }
-  // Coloca una etiqueta en la primera posición candidata que no pise otra ya colocada en este repintado.
-  // optional: si no cabe en ninguna, se omite; si no, se dibuja en la primera candidata.
-  function vPlace(ctx, placed, text, x, ys, align, bg, fg, optional, outline) {
-    if (!text) return null;
+  // Velas visibles en píxeles (para que las etiquetas eviten taparlas).
+  function vCandles(e, bars) {
+    var out = [], vr = e.ts.getVisibleLogicalRange();
+    if (!vr) return out;
+    var hw = Math.max(1, e.ts.options().barSpacing * 0.45);
+    for (var i = Math.max(0, Math.floor(vr.from)); i <= Math.min(bars.length - 1, Math.ceil(vr.to)); i++) {
+      var x = e.X(i), yh = e.Y(bars[i].high), yl = e.Y(bars[i].low);
+      if (x != null && yh != null && yl != null) out.push({ x0: x - hw, x1: x + hw, y0: yh, y1: yl });
+    }
+    return out;
+  }
+  function vCandleHits(e, r) {
+    var n = 0;
+    (e.candles || []).forEach(function(c) { if (c.x0 < r.x + r.w && r.x < c.x1 && c.y0 < r.y + r.h && r.y < c.y1) n++; });
+    return n;
+  }
+  // Busca la mejor posición candidata para una etiqueta: la primera que no pisa otra etiqueta ni velas;
+  // si todas pisan velas, la que menos. Devuelve { y, rect, hits } o null si choca con otra etiqueta.
+  function vFind(ctx, e, text, x, ys, align) {
     ctx.font = '600 11px ' + VELA_FONT;
     var w = Math.ceil(ctx.measureText(text).width) + 12, h = 18;
-    var left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+    var left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x, best = null;
     for (var i = 0; i < ys.length; i++) {
       var r = { x: left - 2, y: ys[i] - h / 2 - 1, w: w + 4, h: h + 2 };
-      var hit = placed.some(function(p) { return r.x < p.x + p.w && p.x < r.x + r.w && r.y < p.y + p.h && p.y < r.y + r.h; });
-      if (!hit) { placed.push(r); return vPill(ctx, text, x, ys[i], align, bg, fg, true, outline); }
+      var hit = e.placed.some(function(p) { return r.x < p.x + p.w && p.x < r.x + r.w && r.y < p.y + p.h && p.y < r.y + r.h; });
+      if (hit) continue;
+      var n = vCandleHits(e, r);
+      if (!best || n < best.hits) best = { y: ys[i], rect: r, hits: n };
+      if (n === 0) break;
     }
+    return best;
+  }
+  // Coloca una etiqueta en la mejor posición candidata (ver vFind).
+  // optional: si no cabe en ninguna, se omite; si no, se dibuja en la primera candidata.
+  function vPlace(ctx, e, text, x, ys, align, bg, fg, optional, outline) {
+    if (!text) return null;
+    var f = vFind(ctx, e, text, x, ys, align);
+    if (f) { e.placed.push(f.rect); return vPill(ctx, text, x, f.y, align, bg, fg, true, outline); }
     if (optional) return null;
-    placed.push({ x: left - 2, y: ys[0] - h / 2 - 1, w: w + 4, h: h + 2 });
+    var w = Math.ceil(ctx.measureText(text).width) + 12, h = 18;
+    var left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+    e.placed.push({ x: left - 2, y: ys[0] - h / 2 - 1, w: w + 4, h: h + 2 });
     return vPill(ctx, text, x, ys[0], align, bg, fg, true, outline);
   }
   // Texto con halo del color de fondo (legible sobre velas y rejilla).
@@ -449,6 +487,7 @@
     var self = this;
     this._env(target, function(ctx, e) {
       e.placed = [];
+      e.candles = vCandles(e, self._bars);
       e.entries = self._d.trades.map(function(t) { return t.x1; }).sort(function(a, b) { return a - b; });
       self._d.items.forEach(function(it) { ctx.save(); self['_' + it.k](ctx, e, it, background); ctx.restore(); });
       self._d.trades.forEach(function(t) { ctx.save(); self._trade(ctx, e, t, background); ctx.restore(); });
@@ -572,16 +611,16 @@
     // TP por fuera de su borde lejano, SL por fuera del suyo, R:R centrado sobre la línea de entrada.
     // Si la caja es más estrecha que la etiqueta, se omite (reaparece al hacer zoom).
     function fits(text, slack) { ctx.font = '600 11px ' + VELA_FONT; return text && ctx.measureText(text).width + 12 <= w + slack; }
-    if (yT != null && fits(t.tpText, 40)) vPlace(ctx, e.placed, t.tpText, cx, [yT + (yT < yE ? -12 : 12)], 'center', e.up, null, true);
-    if (yS != null && fits(t.slText, 40)) vPlace(ctx, e.placed, t.slText, cx, [yS + (yS < yE ? -12 : 12)], 'center', e.down, null, true);
-    if (fits(t.rrText, -8)) vPlace(ctx, e.placed, t.rrText, cx, [yE], 'center', e.text, e.bg, true);
+    if (yT != null && fits(t.tpText, 40)) vPlace(ctx, e, t.tpText, cx, [yT + (yT < yE ? -12 : 12)], 'center', e.up, null, true);
+    if (yS != null && fits(t.slText, 40)) vPlace(ctx, e, t.slText, cx, [yS + (yS < yE ? -12 : 12)], 'center', e.down, null, true);
+    if (fits(t.rrText, -8)) vPlace(ctx, e, t.rrText, cx, [yE], 'center', e.text, e.bg, true);
     // Etiqueta de entrada junto a la flecha nativa: bajo la vela en largos, encima en cortos.
     var b = this._bars[t.x1];
     if (t.entryText && b) {
       // La flecha nativa crece con el espaciado de barras: la etiqueta se aparta en proporción.
       var yb = long ? e.Y(b.low) : e.Y(b.high), sg = long ? 1 : -1;
       var off = 25 + Math.max(4, Math.min(30, e.ts.options().barSpacing));
-      if (yb != null) vPlace(ctx, e.placed, t.entryText, x1, [yb + sg * off, yb + sg * (off + 22), yb + sg * (off + 44)], 'center', e.bg, e.text, false, long ? e.up : e.down);
+      if (yb != null) vPlace(ctx, e, t.entryText, x1, [yb + sg * off, yb + sg * (off + 22), yb + sg * (off + 44), yb + sg * (off + 66), yb + sg * (off + 88)], 'center', e.bg, e.text, false, long ? e.up : e.down);
     }
     // P&L junto a la salida: completo si cabe hasta la siguiente entrada; si no, solo el %.
     if (t.pnlText && xx != null && yx != null) {
@@ -589,8 +628,14 @@
       var next = e.entries.filter(function(v) { return v > t.exitX; })[0];
       var room = (next != null ? e.X(next) : e.w) - xx - 12;
       ctx.font = '600 11px ' + VELA_FONT;
+      var ysP = [yx, yx + dir * 22, yx - dir * 22, yx + dir * 44, yx - dir * 44, yx + dir * 66, yx - dir * 66];
       var label = ctx.measureText(t.pnlText).width + 12 <= room ? t.pnlText : t.pnlShort;
-      vPlace(ctx, e.placed, label, xx + 8, [yx, yx + dir * 22, yx - dir * 22, yx + dir * 44, yx - dir * 44, yx + dir * 66], 'left', c, null, false);
+      // Si el texto completo tapa velas y el % solo no, se prefiere el % solo.
+      if (label !== t.pnlShort) {
+        var fFull = vFind(ctx, e, label, xx + 8, ysP, 'left'), fShort = vFind(ctx, e, t.pnlShort, xx + 8, ysP, 'left');
+        if (fShort && (!fFull || fShort.hits < fFull.hits)) label = t.pnlShort;
+      }
+      vPlace(ctx, e, label, xx + 8, ysP, 'left', c, null, false);
     }
   };
 
@@ -643,7 +688,7 @@
     if (hasPrimitive) series.attachPrimitive(new VelaOverlay(data, bars));
   }
 
-  attachDrawings(priceSeries, {"items":[],"trades":[{"side":"long","outcome":"win","x1":32,"x2":45,"entry":84.22,"sl":78.29,"tp":99.04,"exitX":45,"exitPrice":99.04,"tpText":"TP 99.04 (+17.60%)","slText":"SL 78.29 (−7.04%)","rrText":"R:R 1:2.5","entryText":"Long 84.22 ×100","pnlText":"Exit 99.04 · +17.60% · +1482.00 · +2.50R","pnlShort":"+17.60%"},{"side":"short","outcome":"loss","x1":86,"x2":97,"entry":116.21,"sl":121.09,"tp":106.45,"exitX":97,"exitPrice":121.09,"tpText":"TP 106.45 (−8.40%)","slText":"SL 121.09 (+4.20%)","rrText":"R:R 1:2","entryText":"Short 116.21 ×100","pnlText":"Exit 121.09 · −4.20% · −488.00 · −1.00R","pnlShort":"−4.20%"}],"summary":null,"colors":{"up":"#26a69a","down":"#ef5350"}}, ohlcv);
+  attachDrawings(priceSeries, {"items":[],"trades":[{"side":"long","outcome":"win","x1":32,"x2":45,"entry":84.22,"sl":78.29,"tp":99.04,"exitX":45,"exitPrice":99.04,"tpText":"TP 99,04 (+17,60%)","slText":"SL 78,29 (−7,04%)","rrText":"R:R 1:2,5","entryText":"Largo 84,22 ×100","pnlText":"Salida 99,04 · +17,60% · +1482,00 · +2,50R","pnlShort":"+17,60%"},{"side":"short","outcome":"loss","x1":86,"x2":97,"entry":116.21,"sl":121.09,"tp":106.45,"exitX":97,"exitPrice":121.09,"tpText":"TP 106,45 (−8,40%)","slText":"SL 121,09 (+4,20%)","rrText":"R:R 1:2","entryText":"Corto 116,21 ×100","pnlText":"Salida 121,09 · −4,20% · −488,00 · −1,00R","pnlShort":"−4,20%"}],"summary":null,"colors":{"up":"#26a69a","down":"#ef5350"}}, ohlcv);
   legendMain.mount();
 
   mainChart.timeScale().fitContent();
@@ -695,10 +740,10 @@
     ctx.fillRect(0, 0, out.width, headerH);
     ctx.fillStyle = "#c9cfda";
     ctx.font = 'bold 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText("Operaciones · Long ganadora y Short perdedora", 16, 23);
+    ctx.fillText("Operaciones · Largo ganador y corto perdedor", 16, 23);
     ctx.font = '13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
     ctx.globalAlpha = 0.6;
-    ctx.fillText("diario · datos sintéticos", 16 + ctx.measureText("Operaciones · Long ganadora y Short perdedora  ").width + 4, 23);
+    ctx.fillText("diario · datos sintéticos", 16 + ctx.measureText("Operaciones · Largo ganador y corto perdedor  ").width + 4, 23);
     ctx.globalAlpha = 1;
 
     // Draw chart canvases below header
@@ -706,7 +751,7 @@
     canvases.forEach(function(c) { ctx.drawImage(c, 0, y); y += c.height; });
 
     var link = document.createElement('a');
-    var slug = "Operaciones · Long ganadora y Short perdedora".replace(/[^a-zA-Z0-9]/g, '-').toLowerCase();
+    var slug = "Operaciones · Largo ganador y corto perdedor".replace(/[^a-zA-Z0-9]/g, '-').toLowerCase();
     link.download = slug + '-' + "diario · datos sintéticos".replace(/[^a-zA-Z0-9]/g, '-').toLowerCase() + '.png';
     link.href = out.toDataURL('image/png');
     link.click();

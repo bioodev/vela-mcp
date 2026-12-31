@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -31,9 +31,9 @@
   <div id="header">
     <span class="symbol">US Treasury</span>
     <span class="tf">spot</span>
-    <span class="type-badge">Yield Curve</span>
+    <span class="type-badge">Curva de rendimiento</span>
     <span class="spacer"></span>
-    <button id="btn-export" title="Export as PNG">
+    <button id="btn-export" title="Descargar como PNG">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
         <path d="M8 2v8M5 7l3 3 3-3M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/>
       </svg>
@@ -100,6 +100,15 @@
     return 'rgba(' + r + ',' + g + ',' + b + ',' + (+(a * k).toFixed(3)) + ')';
   }
 
+  // Idioma: separador decimal y fechas del eje según options.locale (el eje de precios usa la misma coma que las etiquetas).
+  var LOCALE_TAG = "es-ES";
+  var velaFormats = {};
+  function velaNum(v, digits) {
+    var f = velaFormats[digits] || (velaFormats[digits] = new Intl.NumberFormat(LOCALE_TAG, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false, signDisplay: 'negative' }));
+    return f.format(v);
+  }
+  var LOCALIZATION = { locale: LOCALE_TAG, priceFormatter: function(p) { var a = Math.abs(p); return velaNum(p, a === 0 || a >= 1 ? 2 : a >= 0.01 ? 4 : 6); } };
+
   window.__charts = [];
   
   var points = [{"time":1,"value":5},{"time":3,"value":4.9},{"time":6,"value":4.8},{"time":12,"value":4.7},{"time":24,"value":4.6},{"time":60,"value":4.5},{"time":120,"value":4.4},{"time":360,"value":4.3}];
@@ -107,6 +116,7 @@
 
   var yieldChart = LightweightCharts.createYieldCurveChart(document.getElementById('main-chart'), {
     autoSize: true,
+    localization: LOCALIZATION,
     layout: { background: { type: 'solid', color: "#ffffff" }, textColor: "#131722" },
     grid: { vertLines: { color: "#f0f3fa" }, horzLines: { color: "#f0f3fa" } },
     leftPriceScale: { visible: false },
@@ -142,8 +152,8 @@
   // Etiqueta de cada plazo (1M, 6M, 2Y…) como marcador de tamaño 0 (solo texto). Los plazos cortos quedan
   // muy juntos: solo se rotulan los que distan al menos 26 px del anterior rotulado.
   function tenorLabel(m) {
-    if (m < 12 || m % 12 !== 0) return m + 'M';
-    return (m / 12) + 'Y';
+    if (m < 12 || m % 12 !== 0) return m + "M";
+    return (m / 12) + "A";
   }
   var tenorMarkers = LightweightCharts.createSeriesMarkers(mainLine, []);
   function refreshTenorMarkers() {
