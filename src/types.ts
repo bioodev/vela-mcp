@@ -20,12 +20,39 @@ export interface SeriesInput {
   type?: 'line' | 'histogram' | 'area' | 'baseline';  // default: 'line'
   color?: string;
   position?: 'overlay' | 'panel';                      // default: 'panel'
-  colors?: (string | undefined)[];                      // color por barra (mismo length que data)
-  priceLines?: Array<{ price: number; title?: string; color?: string }>; // niveles horizontales (hline)
+  colors?: (string | null | undefined)[];               // color por barra (mismo length que data)
+  priceLines?: Array<{ price: number; title?: string; color?: string; lineStyle?: 'solid' | 'dashed' | 'dotted'; lineWidth?: number }>; // hline
+  // Campos que rellena el intérprete de Pine (no expuestos en el esquema MCP):
+  id?: string;
+  style?: 'line' | 'stepline' | 'circles';
+  lineWidth?: number;
+  lineStyle?: 'solid' | 'dashed' | 'dotted';
+  histBase?: number;
   priceFormat?: {
     type: 'price' | 'percent';
     precision?: number;
   };
+}
+
+// Elementos visuales extra que produce el intérprete de Pine. Los arrays van alineados con
+// las velas más `futureBars` barras futuras (para desplazamientos positivos como Ichimoku).
+export type Pane = 'overlay' | 'panel';
+export interface ChartMarker {
+  i: number;
+  position: 'aboveBar' | 'belowBar' | 'inBar' | 'atPriceMiddle';
+  shape: 'circle' | 'square' | 'arrowUp' | 'arrowDown';
+  color: string;
+  text?: string;
+  size?: number;
+  price?: number;
+}
+export interface ChartVisuals {
+  futureBars?: number;
+  legend?: Partial<Record<Pane, string>>;
+  fills?: Array<{ pane: Pane; upper: number[]; lower: number[]; colors: (string | null)[]; title?: string }>;
+  markers?: Array<{ pane: Pane; seriesId?: string; items: ChartMarker[] }>;
+  backgrounds?: Array<{ pane: Pane; colors: (string | null)[] }>;
+  barColors?: (string | null)[];
 }
 
 export interface Signal {

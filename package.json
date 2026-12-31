@@ -12,6 +12,7 @@
     "build": "tsc --outDir dist",
     "prod": "node --env-file-if-exists=.env dist/server.js",
     "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test tests/*.test.ts",
     "smoke": "node --env-file-if-exists=.env scripts/smoke-test.mjs",
     "examples": "node --env-file-if-exists=.env scripts/build-examples.mjs",
     "storage:up": "docker compose up -d && ./scripts/garage-init.sh",

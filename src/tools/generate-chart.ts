@@ -1,12 +1,10 @@
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import type { McpServer } from '@modelcontextprotocol/server';
-import type { CandlestickData, SeriesInput, ChartConfig, ChartResult, PlotConfig, PointData, MultiSeriesItem } from '../types.js';
+import type { CandlestickData, SeriesInput, ChartConfig, ChartResult, ChartVisuals, PlotConfig, PointData, MultiSeriesItem, Signal } from '../types.js';
 import { renderHtml } from '../renderer/html-renderer.js';
-import { parsePineScript } from '../pine/parser.js';
-import { analyzePineAST } from '../pine/analyzer.js';
-import { compilePineScript } from '../pine/compiler.js';
-import { executeIndicator } from '../pine/runtime.js';
+import { runPine } from '../pine/interp.js';
+import { toVisuals } from '../pine/visuals.js';
 import { parseOhlcvText } from '../utils/ohlcv-parser.js';
 import { getIndicator } from '../indicators.js';
 import { isSafeColor } from '../utils/sanitize.js';
@@ -144,6 +142,10 @@ const GenerateChartSchema = z.object({
   series: z.array(SeriesSchema).max(MAX_SERIES).optional().describe('Indicator overlay/panel series aligned to ohlcv. Mutually exclusive with pinetsCode and indicatorName.'),
   pinetsCode: z.string().max(MAX_CODE).optional().describe('Mode B: Pine Script v5 code. Must start with //@version=5 and include an indicator() call and at least one plot(). Mutually exclusive with series and indicatorName.'),
   indicatorName: z.string().max(64).optional().describe('Mode C: Name of a saved indicator (built-in or custom). Use manage_indicators to list available names. Mutually exclusive with pinetsCode and series.'),
+  inputs: z.record(z.string().max(64), z.union([z.number(), z.boolean(), z.string().max(64)])).optional().describe(
+    'Modes B/C: override Pine input.*() values, keyed by variable name or input title. ' +
+    'Example: { "length": 21 } or { "Factor": 2.5 }. Sources accept "close", "hl2", etc. Unknown keys are rejected.',
+  ),
   symbol: label().describe(
     'Title label shown in the chart header. Can be anything: "BTC/USDT", "EUR/USD", ' +
     '"Monthly Revenue", "Temperature — Server Room A", "Product Inventory Q1". Purely cosmetic.',
@@ -215,8 +217,9 @@ export function registerGenerateChart(server: McpServer): void {
 
       let series: SeriesInput[] = (parsed.series as SeriesInput[]) ?? [];
       let indicatorName: string | undefined;
-      let signals = undefined;
-      const plots: PlotConfig[] = [];
+      let signals: Signal[] | undefined;
+      let visuals: ChartVisuals | undefined;
+      let resultPlots: string[] = [];
 
       // Resolve indicatorName → pinetsCode from the indicator store
       let pineCode = parsed.pinetsCode;
@@ -232,29 +235,32 @@ export function registerGenerateChart(server: McpServer): void {
       }
 
       if (pineCode) {
-        const ast = parsePineScript(pineCode);
-        const metadata = analyzePineAST(ast, pineCode);
-        compilePineScript(ast, pineCode); // warm cache
-        const result = executeIndicator(ast, ohlcv);
-        series = result.series;
-        signals = result.signals;
-        indicatorName = parsed.indicatorName ?? metadata.indicatorName;
-        for (const p of metadata.plots) {
-          plots.push({ name: p.name, type: p.type as PlotConfig['type'], color: p.color, position: p.position === 'overlay' ? 'overlay' : 'panel' });
+        if (ohlcv.length === 0) {
+          return { content: [{ type: 'text' as const, text: JSON.stringify({ error: 'Pine indicators need ohlcv or ohlcvText.' }) }], isError: true };
         }
+        let out;
+        try {
+          out = toVisuals(runPine(pineCode, ohlcv, parsed.inputs ?? {}), ohlcv);
+        } catch (err) {
+          return { content: [{ type: 'text' as const, text: JSON.stringify({ error: `Pine: ${err instanceof Error ? err.message : String(err)}` }) }], isError: true };
+        }
+        series = out.series;
+        signals = out.signals;
+        visuals = out.visuals;
+        resultPlots = out.plotNames;
+        indicatorName = parsed.indicatorName ?? out.title;
       } else {
-        for (const s of series) {
-          plots.push({ name: s.name, type: (s.type ?? 'line') as PlotConfig['type'], color: s.color ?? '#2196f3', position: s.position ?? 'panel' });
-        }
+        resultPlots = series.map(s => s.name);
       }
+      const plots: PlotConfig[] = series.map(s => ({ name: s.name, type: (s.type ?? 'line') as PlotConfig['type'], color: s.color ?? '#2196f3', position: s.position ?? 'panel' }));
 
-      const html = renderHtml(ohlcv, series, config, plots, pointData, multiSeries);
+      const html = renderHtml(ohlcv, series, config, plots, pointData, multiSeries, visuals);
 
       const result: ChartResult & { parseInfo?: string } = {
         chartId,
         html,
         indicatorName,
-        plots: plots.map(p => p.name),
+        plots: resultPlots,
         signals,
         renderTime: Date.now() - start,
         ...(parseInfo ? { parseInfo } : {}),

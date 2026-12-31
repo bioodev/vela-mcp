@@ -1,4 +1,4 @@
-import type { CandlestickData, SeriesInput, ChartConfig, PlotConfig, PointData, MultiSeriesItem } from '../types.js';
+import type { CandlestickData, SeriesInput, ChartConfig, ChartVisuals, PlotConfig, PointData, MultiSeriesItem } from '../types.js';
 import { resolveTheme, type Theme } from '../themes.js';
 import { escapeHtml, jsString, safeColor, safeJson } from '../utils/sanitize.js';
 
@@ -312,6 +312,7 @@ export function renderHtml(
   _plots: PlotConfig[],
   pointData?: PointData[],
   multiSeries?: MultiSeriesItem[],
+  _visuals?: ChartVisuals,
 ): string {
   const theme     = resolveTheme(config.theme, config);
   const bg        = theme.background;

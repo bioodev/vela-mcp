@@ -1,10 +1,9 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
-import { parsePineScript } from '../pine/parser.js';
-import { analyzePineAST } from '../pine/analyzer.js';
+import { analyzePine } from '../pine/analyzer.js';
 
 const AnalyzePineSchema = z.object({
-  pinetsCode: z.string().min(1).describe('Pine Script v5 code to analyze. Must start with //@version=5 and include indicator() and at least one plot(). Returns metadata without executing or generating a chart.'),
+  pinetsCode: z.string().min(1).max(50_000).describe('Pine Script v5 code to analyze. Must start with //@version=5 and include indicator() and at least one plot(). Returns metadata without executing or generating a chart.'),
 });
 
 export function registerAnalyzePine(server: McpServer): void {
@@ -21,8 +20,7 @@ export function registerAnalyzePine(server: McpServer): void {
     async ({ pinetsCode }) => {
 
       try {
-        const ast = parsePineScript(pinetsCode);
-        const metadata = analyzePineAST(ast, pinetsCode);
+        const metadata = analyzePine(pinetsCode);
         return {
           content: [{ type: 'text' as const, text: JSON.stringify(metadata) }],
         };
