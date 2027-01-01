@@ -95,6 +95,7 @@ semántica fija. Llamada en proceso (sin HTTP), tipos compartidos y sin duplicar
 | **F2** | la plataforma privada | Sustituir `pine-engine`, `pine`, `visualization`, `universal-charts`, `screenshots` y el generador HTML del MCP por vela-core; `backtesting` pasa a orquestación; migrar estrategias; borrar código duplicado |
 | **F3** | la plataforma privada | Paper trading sobre runner + SimBroker; `execution` implementa la interfaz `Broker` |
 | **F4** | vela-mcp | Walk-forward, barrido de parámetros con Sharpe deflactado, `anonymize`, resultados versionados |
+| **F5** | vela-mcp | Binario de `packages/server` con `bun build --compile`, releases e instalador; requiere F0 (detalle en el plan) |
 
 ## Alternativas consideradas
 

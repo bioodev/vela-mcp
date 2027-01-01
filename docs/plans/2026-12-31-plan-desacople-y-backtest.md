@@ -19,6 +19,7 @@ la plataforma privada lo consuma como librería, sin duplicar código ni funcion
 | F2 | la plataforma privada | Sustituir `pine-engine`, `pine`, `visualization`, `universal-charts`, `screenshots` y el generador HTML del MCP por vela-core; `backtesting` queda como orquestación (cola → velas → `vela-core.backtest` → persistir); migrar estrategias guardadas al subconjunto Pine v5 | ~7 600 líneas eliminadas; sin bucle de backtest ni métricas propias |
 | F3 | la plataforma privada | Paper trading sobre el mismo runner + SimBroker con velas en vivo; `execution` implementa la interfaz `Broker` | Mismas métricas en backtest y en sesiones de paper |
 | F4 | vela-mcp | Walk-forward (entrenamiento / validación / prueba), barrido de parámetros con Sharpe deflactado, opción `anonymize` (sin símbolo ni fechas, precios normalizados), resultados versionados con hash de datos | Reporte por tramo y advertencia de sobreajuste |
+| F5 | vela-mcp | Binario de `packages/server` con `bun build --compile` (Linux, macOS y Windows, amd64 y arm64), releases por tag con `SHA256SUMS` e instalador con `curl` que también instale la skill. Requiere F0; no depende de F1–F4 | El binario arranca sin Node, pasa el smoke y genera gráficos; capturas PNG opcionales |
 
 ## Estimación de impacto en vela-mcp (medida sobre el código, 2026-12-31)
 
@@ -34,6 +35,27 @@ la plataforma privada lo consuma como librería, sin duplicar código ni funcion
   paneles, pruebas) sin reescribir lo existente.
 - Las pruebas actuales (84 unitarias, 38 de smoke) sirven de red para comprobar que F0 no cambia el
   comportamiento.
+
+## F5: binario con Bun (detalle)
+
+Medido sobre el código el 2026-12-31. Va después de F0 porque F0 mueve justo los datos y el punto de
+entrada.
+
+- **Datos**: `json-store.ts` resuelve `data/defaults` en una ruta relativa al código, que no existe
+  dentro de un binario de Bun. Incrustar los valores por defecto y guardar los del usuario en una
+  carpeta con permisos de escritura (`~/.local/share/vela-mcp` o una variable de entorno).
+- **Capturas PNG**: Puppeteer descarga su propio Chromium (~150 MB), que no cabe en el binario. Usar
+  el Chrome del sistema (`puppeteer-core` con la ruta por variable de entorno) o desactivarlas; los
+  gráficos HTML no dependen de eso.
+- **Runtime**: hoy corre con Node y `tsx` sobre `@hono/node-server`. Comprobar que todo funciona con
+  Bun y usar el adaptador de Hono para Bun.
+- **Modo stdio**: hoy es un servidor HTTP (puerto 3100). Agregar `vela-mcp --stdio` para clientes
+  MCP locales.
+- **Costos**: ~60–100 MB por binario (incluye el runtime de Bun). Unas horas de trabajo.
+- **Licencia**: cada archivo de release incluye `LICENSE` y `NOTICE` (AGPL-3.0 con licencia
+  comercial).
+- **npm**: el nombre `vela-mcp` ya está tomado en npm por otro autor; si se publica como paquete,
+  usar `@bioodev/vela-mcp`.
 
 ## Fuera de alcance de vela-mcp
 
