@@ -9,3 +9,5 @@
 .env:generic-api-key:31
 # Claves de ejemplo del Garage local en .env.example (patrón GK0123…/0123…), tras mover la línea
 .env.example:generic-api-key:52
+# .env.example: valor de ejemplo (0123456789abcdef…), no es una credencial
+.env.example:generic-api-key:52
