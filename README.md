@@ -1,7 +1,7 @@
 <div align="center">
 
 <h1>
-  <img src="docs/assets/logo-card.svg" alt="vela-mcp" width="340">
+  <img src="docs/assets/logo-card.svg" alt="vela-mcp" width="420">
 </h1>
 
 <p><b>Tu agente pone los datos; vela dibuja el gráfico.</b></p>
