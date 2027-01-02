@@ -371,7 +371,7 @@ PORT=3101 pnpm dev
 
 ### Screenshot upload fails
 
-- `… is required when STORAGE_BACKEND=…`: a required variable for that backend is missing (see [README, section Configuración](../README.md#configuración)).
+- `… is required when STORAGE_BACKEND=…`: a required variable for that backend is missing (see [configuration.md](configuration.md)).
 - `Authorization header malformed, unexpected scope …/auto/…` against Garage/MinIO: the server's region doesn't match. The bundled Garage uses `auto`, so set `AWS_REGION=auto`.
 - `imageUrl` returns 403: the `*_PUBLIC_URL` bucket isn't public. Leave it empty to get signed URLs.
 - Garage not responding: run `pnpm storage:up` again, or check `docker compose logs garage`.

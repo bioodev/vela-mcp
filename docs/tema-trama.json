@@ -1,0 +1,19 @@
+{
+  "paper": "#FCF8EE",
+  "ink": "#17132B",
+  "accent": "#8A5600",
+  "grey": "#55506B",
+  "line": "#8A849C",
+  "routes": ["#8A5600", "#5A4DB0", "#17132B"],
+  "zones": ["#5A4DB0", "#17132B", "#8A5600"],
+  "fonts": {
+    "title": "tema/fonts/NotoSerifDisplay-Bold.woff2",
+    "body": [
+      { "file": "tema/fonts/NotoSans-Regular.woff2", "weight": "400" },
+      { "file": "tema/fonts/NotoSans-Bold.woff2", "weight": "700" }
+    ],
+    "mono": "tema/fonts/FiraCode-Regular.woff2"
+  },
+  "logo": "assets/logo.svg",
+  "mark": "assets/logo-mark.svg"
+}

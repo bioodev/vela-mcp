@@ -6,11 +6,11 @@ subtitulo: De una petición MCP a un gráfico HTML, con captura y almacenamiento
 fuente: README de vela-mcp
 icono: chart-box-outline
 autor: bioodev
-fecha: dic 2026
+fecha: ene 2027
 
 insignia: TypeScript | application-brackets-outline
 insignia: MCP por HTTP | modelcontextprotocol
-insignia: licencia MIT | license
+insignia: licencia AGPL-3.0 | license
 
 zona clientes : QUIÉN LO USA
   icono: account-group
@@ -79,6 +79,6 @@ leyenda: 1 | petición y gráfico HTML
 leyenda: 2 | indicadores y temas guardados
 leyenda: 3 | captura opcional
 cifra: 4 | tools MCP | tools
-cifra: 6 | temas incluidos | chart-box-outline
+cifra: 8 | temas incluidos | chart-box-outline
 limite: Captura necesita Chrome | monitor
 limite: Sin sesiones ni usuarios | lock-open-outline
