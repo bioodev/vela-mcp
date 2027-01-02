@@ -13,10 +13,10 @@ para agentes de IA y para quien necesite un gráfico sin montar un frontend.</p>
 <sub>Proyecto personal sin versiones publicadas. Antes se llamaba <code>chart-mcp-server</code>.</sub>
 
 <p>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-AGPL--3.0-8A5600" alt="Licencia AGPL-3.0"></a>
-  <img src="https://img.shields.io/badge/TypeScript-6-17132B" alt="TypeScript 6">
-  <img src="https://img.shields.io/badge/node-%3E%3D%2022.9-17132B" alt="Node 22.9 o superior">
-  <img src="https://img.shields.io/badge/MCP-HTTP-5A4DB0" alt="MCP por HTTP">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-AGPL--3.0-3F3F46" alt="Licencia AGPL-3.0"></a>
+  <img src="https://img.shields.io/badge/TypeScript-6-101114" alt="TypeScript 6">
+  <img src="https://img.shields.io/badge/node-%3E%3D%2022.9-101114" alt="Node 22.9 o superior">
+  <img src="https://img.shields.io/badge/MCP-HTTP-52525B" alt="MCP por HTTP">
 </p>
 
 <p>
