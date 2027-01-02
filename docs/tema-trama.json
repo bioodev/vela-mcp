@@ -7,7 +7,7 @@
   "routes": ["#3F3F46", "#A1A1AA", "#0E0F12"],
   "zones": ["#52525B", "#101114", "#3F3F46"],
   "fonts": {
-    "title": "tema/fonts/NotoSerifDisplay-Bold.woff2",
+    "title": "tema/fonts/JetBrainsMono-Bold.woff2",
     "body": [
       { "file": "tema/fonts/NotoSans-Regular.woff2", "weight": "400" },
       { "file": "tema/fonts/NotoSans-Bold.woff2", "weight": "700" }

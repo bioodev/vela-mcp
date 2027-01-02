@@ -18,7 +18,7 @@ colors:
   tertiary-on-dark: "#D4D4D8"
 typography:
   headline:
-    fontFamily: Noto Serif Display
+    fontFamily: JetBrains Mono
     fontSize: 32px
     fontWeight: 700
     lineHeight: 1.2
@@ -108,7 +108,7 @@ identidad no cambia los temas de los gráficos (`src/themes.ts`).
 
 ## Typography
 
-Noto Serif Display Bold para el nombre y los títulos, Noto Sans para el texto y Fira Code para el
+JetBrains Mono Bold para el nombre y los títulos, Noto Sans para el texto y Fira Code para el
 código. Las tres tienen licencia OFL; los subconjuntos del diagrama están en `tema/fonts/`. En el logo
 las letras van convertidas a trazos.
 
@@ -128,7 +128,8 @@ Esquinas suaves: 8 px, y 16 px en la tarjeta del logo.
 
 - `assets/logo.svg` (fondo claro), `assets/logo-dark.svg` (fondo oscuro), `assets/logo-mark.svg`
   (símbolo solo) y `assets/logo-card.svg` (con fondo propio, para el README).
-- En el logo completo, «mcp» va chico bajo las velas y «vela» grande al lado. El símbolo solo no lleva
+- En el logo completo, «mcp» va chico bajo la vela roja, apoyado en la misma línea que el pie de la
+  primera vela verde y que «vela». El símbolo solo no lleva
   texto.
 - El símbolo son tres velas japonesas de un gráfico, al alza: verde, roja y verde.
 - Iconos: [Phosphor](https://phosphoricons.com) (MIT) en interfaces nuevas. El diagrama usa los que

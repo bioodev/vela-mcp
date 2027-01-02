@@ -1,5 +1,6 @@
 Fuentes de docs/tema/fonts: subconjuntos latinos en woff2 de las instaladas en el sistema.
-- Noto Sans y Noto Serif Display: Copyright 2010, 2012-2020 Google Inc. / Google LLC.
+- Noto Sans: Copyright 2010, 2012-2020 Google Inc. / Google LLC.
+- JetBrains Mono: Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono).
 - Fira Code: Copyright (c) 2014 Nikita Prokopov, Mozilla Foundation, Telefonica S.A.
 Licencia: SIL Open Font License 1.1.
 
