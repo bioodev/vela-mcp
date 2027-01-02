@@ -128,6 +128,8 @@ Esquinas suaves: 8 px, y 16 px en la tarjeta del logo.
 
 - `assets/logo.svg` (fondo claro), `assets/logo-dark.svg` (fondo oscuro), `assets/logo-mark.svg`
   (símbolo solo) y `assets/logo-card.svg` (con fondo propio, para el README).
+- En el logo completo, «mcp» va chico bajo las velas y «vela» grande al lado. El símbolo solo no lleva
+  texto.
 - El símbolo son tres velas japonesas de un gráfico, al alza: verde, roja y verde.
 - Iconos: [Phosphor](https://phosphoricons.com) (MIT) en interfaces nuevas. El diagrama usa los que
   trae Trama.
