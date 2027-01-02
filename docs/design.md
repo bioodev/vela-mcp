@@ -75,19 +75,18 @@ agentes. Tono preciso y sobrio, sin jerga de mercado ni promesas de ganancias.
 
 - **Frase:** vela-mcp dibuja gráficos HTML autocontenidos a partir de los datos que le pasa un agente.
 - **Eslogan:** «Tu agente pone los datos; vela dibuja el gráfico.»
-- **Nombre:** «vela-mcp», siempre en minúsculas. Une la vela japonesa de los gráficos con la vela que
-  alumbra.
+- **Nombre:** «vela-mcp», siempre en minúsculas. Es la vela japonesa de los gráficos.
 
 ## Colors
 
-Noche índigo, cera y llama. El ámbar es la única nota cálida; el violeta queda para lo secundario.
+Noche índigo y ámbar. El ámbar es la única nota cálida; el violeta queda para lo secundario.
 
 | Uso | Claro | Oscuro |
 |---|---|---|
 | Fondo | `#FCF8EE` | `#17132B` |
 | Texto | `#17132B` | `#F5EFE0` |
 | Acento (texto y enlaces) | `#8A5600` | `#F2B53C` |
-| Llama del logo | `#A86A00` | `#F2B53C` |
+| Vela destacada del logo | `#A86A00` | `#F2B53C` |
 
 El verde y el rojo de las velas pertenecen a los temas de los gráficos (`vela-dark` y los demás, en
 `src/themes.ts`), no a la marca. La identidad no cambia los temas del producto.
@@ -114,7 +113,7 @@ Esquinas suaves: 8 px, y 16 px en la tarjeta del logo.
 
 - `assets/logo.svg` (fondo claro), `assets/logo-dark.svg` (fondo oscuro), `assets/logo-mark.svg`
   (símbolo solo) y `assets/logo-card.svg` (con fondo propio, para el README).
-- El símbolo es una vela japonesa cuya mecha superior termina en llama.
+- El símbolo son tres velas japonesas de un gráfico, al alza: llena, hueca y la última en ámbar.
 - Iconos: [Phosphor](https://phosphoricons.com) (MIT) en interfaces nuevas. El diagrama usa los que
   trae Trama.
 - Diagramas: [Trama](https://github.com/bioodev/trama) con `tema-trama.json`.
@@ -122,5 +121,5 @@ Esquinas suaves: 8 px, y 16 px en la tarjeta del logo.
 ## Do's and Don'ts
 
 - Sí: usar `logo-card.svg` cuando no se controla el fondo.
-- No: recolorear la llama en verde o rojo, porque se leería como alza o baja.
+- No: recolorear las velas del logo en verde o rojo, porque se leerían como alza o baja.
 - No: usar `#F2B53C` como texto sobre fondo claro (contraste insuficiente).
